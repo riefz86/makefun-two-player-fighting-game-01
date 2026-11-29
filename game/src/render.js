@@ -269,6 +269,12 @@ const Render = {
     ctx.beginPath(); ctx.arc(640, 44, 34, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffd23e'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(640, 44, 34, 0, Math.PI * 2); ctx.stroke();
+    // Final ten seconds: the timer ring throbs red.
+    if (game.timer <= 600 && game.state === 'fight') {
+      ctx.strokeStyle = `rgba(255,70,70,${(0.55 + 0.45 * Math.sin(game.t / 8)).toFixed(3)})`;
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(640, 44, 38, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 30px Arial, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(String(Math.max(0, Math.ceil(game.timer / 60))), 640, 55);
@@ -316,6 +322,11 @@ const Render = {
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
+    // Numeric health under the bar's outer edge.
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.textAlign = flip ? 'right' : 'left';
+    ctx.fillText(String(Math.ceil(f.hp)), flip ? x + w : x, y + h + 18);
   },
 
   meterBar(ctx, x, y, w, h, f) {

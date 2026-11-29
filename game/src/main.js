@@ -20,6 +20,9 @@ const Game = {
   demo: false,
   demoEndT: 0,
   hitStop: 0,
+  // KO slow motion counts down in ticks; firstHitDone tracks first blood.
+  slowmo: 0,
+  firstHitDone: false,
   paused: false,
   combo: [0, 0],
   lastHit: [-999, -999],
@@ -176,6 +179,11 @@ const Game = {
     this.state = 'intro';
     this.stateT = 0;
     this.banner = { text: `ROUND ${this.round}`, sub: '', big: false };
+    this.firstHitDone = false;
+    // Round 1 explains the stakes; later rounds warn of match point.
+    if (this.round === 1) this.banner.sub = 'First to 2 rounds takes the match';
+    const onMatchPoint = this.fighters.findIndex((f) => f.wins >= GAME_CONFIG.roundsToWin - 1);
+    if (onMatchPoint >= 0) this.banner.sub = `${this.fighters[onMatchPoint].name} is on match point`;
   },
 
   togglePause() {
@@ -187,6 +195,11 @@ const Game = {
     this.t += 1;
     this.stateT += 1;
     Effects.update();
+    // KO slow motion: the round-end drama plays at half speed for a beat.
+    if (this.slowmo > 0) {
+      this.slowmo -= 1;
+      if (this.slowmo % 2 === 0) return;
+    }
 
     if (this.state === 'title') {
       if (!this.demo) this.startDemo();
@@ -201,6 +214,15 @@ const Game = {
 
     if (this.state === 'matchEnd') {
       for (const f of this.fighters) f.update(null, this.fighters[1 - this.fighters.indexOf(f)]);
+      // The champion gets a shower of golden embers and confetti.
+      if (this.winner >= 0 && this.t % 10 === 0) {
+        const w = this.fighters[this.winner];
+        Effects.spark(w.x + (Math.random() - 0.5) * 140, w.y - 130 - Math.random() * 70, '#ffd23e', 3);
+      }
+      if (this.winner >= 0 && this.t % 45 === 0) {
+        const w = this.fighters[this.winner];
+        Effects.confetti(w.x, w.y - 150);
+      }
       if (Input.wasPressed('KeyR')) { Sound.play('click'); this.startMatch(); return; }
       if (Input.clicked && this.rematchButton) {
         const b = this.rematchButton;
@@ -225,6 +247,9 @@ const Game = {
     }
 
     // state === 'fight'
+    // Last ten seconds: a tick every second, dust from walking feet.
+    if (this.timer <= 600 && this.timer > 0 && this.timer % 60 === 0) Sound.play('tick');
+    for (const f of this.fighters) if (f.state === 'walk' && this.t % 14 === 0) Effects.dust(f.x, f.y);
     // Hit-stop: heavy hits freeze the action for a few frames.
     if (this.hitStop > 0) { this.hitStop -= 1; return; }
     const [a, b] = this.fighters;
@@ -243,8 +268,10 @@ const Game = {
     this.timer -= 1;
     if (this.timer <= 0) this.endRound(this.timeoutWinner());
     else {
-      const ko = this.fighters.findIndex((f) => f.hp <= 0);
-      if (ko >= 0) this.endRound(1 - ko);
+      // Both fighters down at once is a double KO, not a win for either.
+      const down = this.fighters.filter((f) => f.hp <= 0);
+      if (down.length === 2) this.endRound(-1);
+      else if (down.length === 1) this.endRound(1 - this.fighters.indexOf(down[0]));
     }
   },
 
@@ -268,6 +295,8 @@ const Game = {
     att.hasHit = true;
     const m = GAME_CONFIG.moves[att.attack];
     const blocked = def.state === 'block' && def.facing !== att.facing;
+    // Caught before takeHit flips the defender to 'hit': were they mid-swing?
+    const wasAttacking = ['punch', 'kick', 'uppercut', 'special'].includes(def.state);
     const hx = box.x + (att.facing === 1 ? box.w : 0);
     def.takeHit(m.damage, m.knock * att.facing, blocked);
     att.meter = Math.min(100, att.meter + m.meter);
@@ -282,6 +311,16 @@ const Game = {
       Effects.addShake(m.damage * 0.5);
       if (att.attack !== 'special') Sound.play(att.attack);
       Sound.play('hit');
+      // First blood of the round earns its own callout.
+      if (!this.firstHitDone) {
+        this.firstHitDone = true;
+        Effects.text(hx, body.y - 50, 'FIRST HIT!', '#ffffff', 26);
+      }
+      // Hitting a foe mid-swing is a counter hit.
+      if (wasAttacking) {
+        Effects.text(hx, body.y - 80, 'COUNTER!', '#ff7a3c', 30);
+        Sound.play('counter');
+      }
       // Combo counter: hits within 90 ticks of each other chain up.
       const ai2 = this.fighters.indexOf(att);
       this.combo[ai2] = (this.t - this.lastHit[ai2] < 90) ? this.combo[ai2] + 1 : 1;
@@ -296,7 +335,11 @@ const Game = {
         this.hitStop = 3;
       }
       // An uppercut launches the foe into the air.
-      if (m.launch && def.hp > 0) { def.vy = -8; def.onGround = false; }
+      if (m.launch && def.hp > 0) {
+        def.vy = -8; def.onGround = false;
+        Effects.text(hx, body.y - 40, 'LAUNCH!', att.accent, 28);
+        Effects.dust(def.x, def.y);
+      }
     }
   },
 
@@ -310,6 +353,7 @@ const Game = {
         const blocked = def.state === 'block' && def.facing !== (p.vx > 0 ? 1 : -1);
         def.takeHit(p.damage, 8 * (p.vx > 0 ? 1 : -1), blocked);
         Effects.spark(p.x, p.y, '#ffd23e', 18);
+        Effects.text(p.x, p.y - 24, String(p.damage), '#ffd23e', 26);
         Effects.addShake(5);
         if (!blocked) {
           Sound.play('hit');
@@ -321,6 +365,19 @@ const Game = {
         p.dead = true;
       }
       if (p.x < -40 || p.x > GAME_CONFIG.width + 40) p.dead = true;
+    }
+    // Fireball meets fireball: both burst into sparks.
+    for (let i = 0; i < this.projectiles.length; i++) {
+      for (let j = i + 1; j < this.projectiles.length; j++) {
+        const p = this.projectiles[i], q = this.projectiles[j];
+        if (p.owner !== q.owner && Math.abs(p.x - q.x) < 24 && Math.abs(p.y - q.y) < 24) {
+          p.dead = true; q.dead = true;
+          Effects.spark((p.x + q.x) / 2, (p.y + q.y) / 2, '#ff9d00', 22);
+          Effects.ring((p.x + q.x) / 2, (p.y + q.y) / 2, '#ffffff');
+          Effects.addShake(6);
+          Sound.play('block');
+        }
+      }
     }
     this.projectiles = this.projectiles.filter((p) => !p.dead);
   },
@@ -342,7 +399,22 @@ const Game = {
     this.banner = winnerIdx >= 0
       ? { text: ko ? 'K.O.!' : 'TIME UP', sub: `${this.fighters[winnerIdx].name} takes round ${this.round}`, big: true }
       : { text: 'DRAW', sub: 'Round replayed', big: true };
-    if (ko) { Sound.play('ko'); Effects.addFlash(1); }
+    // A flawless round earns its own callout.
+    if (ko && winnerIdx >= 0 && this.fighters[winnerIdx].hp >= 100) {
+      this.banner = { text: 'PERFECT!', sub: `${this.fighters[winnerIdx].name} takes round ${this.round} without a scratch`, big: true };
+      Sound.play('perfect');
+    }
+    // Both fighters down at once is a double KO.
+    if (winnerIdx < 0 && this.fighters.every((f) => f.hp <= 0)) {
+      this.banner = { text: 'DOUBLE K.O.!', sub: 'Round replayed', big: true };
+    }
+    if (ko) {
+      Sound.play('ko'); Effects.addFlash(1);
+      // Slow motion plus a shockwave ring where the loser fell.
+      this.slowmo = 45;
+      const loser = this.fighters.findIndex((f) => f.hp <= 0);
+      Effects.ring(this.fighters[loser].x, this.fighters[loser].y - 70, '#ffffff');
+    }
     if (winnerIdx >= 0 && this.fighters[winnerIdx].wins >= GAME_CONFIG.roundsToWin) {
       this.winner = winnerIdx;
     }
@@ -356,6 +428,16 @@ const Game = {
     ctx.save();
     if (Effects.shake > 0) ctx.translate((Math.random() - 0.5) * Effects.shake, (Math.random() - 0.5) * Effects.shake);
     Render.background(ctx, this.t);
+    // Low health: the screen edges throb red while the fight is on.
+    const hurt = this.fighters.find((f) => f.hp <= 25 && f.hp > 0);
+    if (hurt && this.state === 'fight') {
+      const pulse = 0.10 + 0.08 * Math.sin(this.t / 10);
+      const edge = ctx.createRadialGradient(640, 360, 280, 640, 360, 760);
+      edge.addColorStop(0, 'rgba(255,40,40,0)');
+      edge.addColorStop(1, `rgba(255,40,40,${pulse.toFixed(3)})`);
+      ctx.fillStyle = edge;
+      ctx.fillRect(0, 0, 1280, 720);
+    }
     if (this.state !== 'title') {
       for (const f of this.fighters) Render.shadow(ctx, f);
       for (const f of this.fighters) Render.fighter(ctx, f, this.t);
@@ -367,9 +449,28 @@ const Game = {
       for (const f of this.fighters) Render.fighter(ctx, f, this.t);
       Effects.draw(ctx);
       Render.title(ctx, this);
+      // On the title screen the demo fighters wear CPU tags.
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      for (const f of this.fighters) {
+        ctx.fillStyle = f.accent;
+        ctx.fillText('CPU', f.x, f.y - 170);
+      }
+      // The live demo score sits at the bottom of the title.
+      ctx.font = 'bold 18px Arial, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText(`Demo bout — KAI ${this.fighters[0].wins} : ${this.fighters[1].wins} MIRA`, 640, 688);
     }
     if (this.banner) Render.banner(ctx, this.banner.text, this.banner.sub, this.banner.big);
     if (this.paused) Render.banner(ctx, 'PAUSED', 'press P to resume', false);
+    if (this.paused) {
+      // The pause screen repeats the controls so nobody has to guess.
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = '17px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('P1: A/D move · W jump · S block · F punch · G kick · J uppercut · H fireball', 640, 400);
+      ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · K punch · L kick · U uppercut · O fireball', 640, 426);
+    }
     if (this.state === 'matchEnd') Render.matchEnd(ctx, this);
     ctx.restore();
     // Footer hint during a fight.

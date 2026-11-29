@@ -49,6 +49,16 @@ const Effects = {
     }
   },
 
+  // A multicolour celebration burst for the match winner.
+  confetti(x, y) {
+    const colors = ['#ffd23e', '#ff5a3c', '#37d67a', '#7fd4ff', '#ff7ad9'];
+    for (let i = 0; i < 24; i++) {
+      const c = colors[i % colors.length];
+      this.spark(x + (Math.random() - 0.5) * 90, y - Math.random() * 50, c, 1);
+    }
+    this.ring(x, y, '#ffffff');
+  },
+
   addShake(amount) {
     this.shake = Math.min(14, this.shake + amount);
   },

@@ -118,6 +118,17 @@ const Sound = {
       case 'win':
         [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0, 0.16, 'square', 0.1, i * 0.11));
         break;
+      case 'counter':
+        this.tone(660, 990, 0.07, 'square', 0.1);
+        this.tone(990, 1320, 0.09, 'square', 0.1, 0.06);
+        this.noise(0.06, 0.15, 1800, 3200);
+        break;
+      case 'tick':
+        this.tone(1050, 0, 0.04, 'square', 0.08);
+        break;
+      case 'perfect':
+        [880, 1108, 1318, 1760].forEach((f, i) => this.tone(f, 0, 0.14, 'triangle', 0.12, i * 0.09));
+        break;
       case 'click':
         this.tone(820, 0, 0.04, 'square', 0.07);
         break;
