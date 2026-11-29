@@ -1,7 +1,7 @@
 // Neon Dojo — game loop, rounds and match flow.
-// States: title -> intro -> fight -> roundEnd -> intro ... -> matchEnd.
+// States: title -> select -> intro -> fight -> roundEnd -> intro ... -> matchEnd.
 // A round ends by KO or by the timer; first to 2 round wins takes the match.
-// ?shot=title|fight|special|ko stages a fixed scene for screenshots.
+// ?shot=title|select|fight|special|ko stages a fixed scene for screenshots.
 const Game = {
   canvas: null,
   ctx: null,
@@ -26,6 +26,9 @@ const Game = {
   paused: false,
   combo: [0, 0],
   lastHit: [-999, -999],
+  // The fighters and arena chosen on the select screen (defaults: KAI vs MIRA).
+  picks: { p1: 'kai', p2: 'mira' },
+  arena: 'dojo',
 
   init() {
     this.canvas = document.getElementById('game');
@@ -34,8 +37,8 @@ const Game = {
     this.canvas.height = GAME_CONFIG.height;
     Input.init(this.canvas);
     this.fighters = [
-      new Fighter('kai', GAME_CONFIG.fighters.kai.startX),
-      new Fighter('mira', GAME_CONFIG.fighters.mira.startX),
+      new Fighter('kai', GAME_CONFIG.slots.left),
+      new Fighter('mira', GAME_CONFIG.slots.right),
     ];
     this.stageShot(new URLSearchParams(window.location.search).get('shot'));
     let last = performance.now();
@@ -63,7 +66,18 @@ const Game = {
       this.state = 'title';
       return;
     }
+    if (shot === 'select') {
+      // The select screen over the live demo: P1's cursor on KAI, P2's on
+      // MIRA, arena on the dojo. The demo fighters stand behind the panel.
+      this.state = 'select';
+      Select.reset();
+      return;
+    }
     if (shot === 'fight') {
+      // The new blood in the new arena: RYUJI vs SABLE on the rain rooftop,
+      // mid-exchange — a punch landing with sparks and a fireball in flight.
+      this.picks = { p1: 'ryuji', p2: 'sable' };
+      this.arena = 'rain';
       this.startMatch();
       this.state = 'fight'; this.stateT = 0; this.banner = null;
       const [a, b] = this.fighters;
@@ -74,6 +88,7 @@ const Game = {
       a.startAttack('punch');
       a.attackT = 6;
       b.state = 'hit'; b.stateT = 2; b.flash = 5; b.vx = 4;
+      this.projectiles.push({ x: 640, y: 500, vx: -9, owner: 1, damage: 12 });
       Effects.spark(748, 500, '#ffd23e', 16);
       Effects.text(748, 460, '9', '#ffd23e');
       return;
@@ -111,6 +126,11 @@ const Game = {
   startMatch() {
     this.demo = false;
     this.hitStop = 0;
+    // The fighters come from the select screen's picks.
+    this.fighters = [
+      new Fighter(this.picks.p1, GAME_CONFIG.slots.left),
+      new Fighter(this.picks.p2, GAME_CONFIG.slots.right),
+    ];
     this.fighters[0].wins = 0;
     this.fighters[1].wins = 0;
     this.round = 1;
@@ -124,8 +144,8 @@ const Game = {
     this.demo = true;
     AI.reset();
     const [a, b] = this.fighters;
-    a.reset(GAME_CONFIG.fighters.kai.startX, 1);
-    b.reset(GAME_CONFIG.fighters.mira.startX, -1);
+    a.reset(GAME_CONFIG.slots.left, 1);
+    b.reset(GAME_CONFIG.slots.right, -1);
     this.projectiles = [];
     this.timer = GAME_CONFIG.roundTime * 60;
     this.demoEndT = 0;
@@ -144,8 +164,8 @@ const Game = {
     if (a.hp <= 0 || b.hp <= 0) {
       this.demoEndT += 1;
       if (this.demoEndT > 70) {
-        a.reset(GAME_CONFIG.fighters.kai.startX, 1);
-        b.reset(GAME_CONFIG.fighters.mira.startX, -1);
+        a.reset(GAME_CONFIG.slots.left, 1);
+        b.reset(GAME_CONFIG.slots.right, -1);
         this.projectiles = [];
         this.demoEndT = 0;
       }
@@ -170,8 +190,8 @@ const Game = {
 
   startRound() {
     const [a, b] = this.fighters;
-    a.reset(GAME_CONFIG.fighters.kai.startX, 1);
-    b.reset(GAME_CONFIG.fighters.mira.startX, -1);
+    a.reset(GAME_CONFIG.slots.left, 1);
+    b.reset(GAME_CONFIG.slots.right, -1);
     this.projectiles = [];
     this.timer = GAME_CONFIG.roundTime * 60;
     this.combo = [0, 0];
@@ -195,6 +215,7 @@ const Game = {
     this.t += 1;
     this.stateT += 1;
     Effects.update();
+    Arena.update(this.t);
     // KO slow motion: the round-end drama plays at half speed for a beat.
     if (this.slowmo > 0) {
       this.slowmo -= 1;
@@ -204,11 +225,21 @@ const Game = {
     if (this.state === 'title') {
       if (!this.demo) this.startDemo();
       this.updateDemo();
-      if (Input.wasPressed('Enter')) { Sound.play('click'); this.startMatch(); return; }
+      if (Input.wasPressed('Enter')) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; return; }
       if (Input.clicked && this.startButton) {
         const b = this.startButton;
-        if (Input.mouseX >= b.x && Input.mouseX <= b.x + b.w && Input.mouseY >= b.y && Input.mouseY <= b.y + b.h) { Sound.play('click'); this.startMatch(); }
+        if (Input.mouseX >= b.x && Input.mouseX <= b.x + b.w && Input.mouseY >= b.y && Input.mouseY <= b.y + b.h) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; }
       }
+      return;
+    }
+
+    if (this.state === 'select') {
+      // The demo keeps fighting behind the panel while players choose.
+      if (!this.demo) this.startDemo();
+      this.updateDemo();
+      const done = Select.update(this);
+      if (done === 'title') { this.state = 'title'; this.stateT = 0; return; }
+      if (done === 'start') { this.startMatch(); return; }
       return;
     }
 
@@ -224,6 +255,8 @@ const Game = {
         Effects.confetti(w.x, w.y - 150);
       }
       if (Input.wasPressed('KeyR')) { Sound.play('click'); this.startMatch(); return; }
+      // T goes back to the title so a new fighter and arena can be picked.
+      if (Input.wasPressed('KeyT')) { Sound.play('click'); this.state = 'title'; this.stateT = 0; return; }
       if (Input.clicked && this.rematchButton) {
         const b = this.rematchButton;
         if (Input.mouseX >= b.x && Input.mouseX <= b.x + b.w && Input.mouseY >= b.y && Input.mouseY <= b.y + b.h) { Sound.play('click'); this.startMatch(); }
@@ -294,11 +327,13 @@ const Game = {
     if (!hit) return;
     att.hasHit = true;
     const m = GAME_CONFIG.moves[att.attack];
+    // Damage scales with the attacker's power stat.
+    const dmg = Math.round(m.damage * att.power);
     const blocked = def.state === 'block' && def.facing !== att.facing;
     // Caught before takeHit flips the defender to 'hit': were they mid-swing?
     const wasAttacking = ['punch', 'kick', 'uppercut', 'special'].includes(def.state);
     const hx = box.x + (att.facing === 1 ? box.w : 0);
-    def.takeHit(m.damage, m.knock * att.facing, blocked);
+    def.takeHit(dmg, m.knock * att.facing, blocked);
     att.meter = Math.min(100, att.meter + m.meter);
     if (blocked) {
       Effects.spark(hx, body.y + 60, '#7fd4ff', 8);
@@ -307,7 +342,7 @@ const Game = {
     } else {
       Effects.spark(hx, body.y + 60, '#ffd23e', 16);
       Effects.ring(hx, body.y + 60, att.accent);
-      Effects.text(hx, body.y + 30, String(m.damage), '#ffd23e', m.damage >= 9 ? 34 : 26);
+      Effects.text(hx, body.y + 30, String(dmg), '#ffd23e', dmg >= 9 ? 34 : 26);
       Effects.addShake(m.damage * 0.5);
       if (att.attack !== 'special') Sound.play(att.attack);
       Sound.play('hit');
@@ -327,7 +362,7 @@ const Game = {
       this.lastHit[ai2] = this.t;
       if (this.combo[ai2] >= 2) Effects.text(hx, body.y - 10, `${this.combo[ai2]} HITS!`, att.accent, 30);
       // Heavy hits freeze the action, flash the screen and burst wide.
-      if (m.damage >= 9) {
+      if (dmg >= 9) {
         this.hitStop = 5;
         Effects.addFlash(0.7);
         Effects.burst(hx, body.y + 60, att.accent);
@@ -351,9 +386,11 @@ const Game = {
       const body = def.bodyBox();
       if (p.x > body.x && p.x < body.x + body.w && p.y > body.y && p.y < body.y + body.h) {
         const blocked = def.state === 'block' && def.facing !== (p.vx > 0 ? 1 : -1);
-        def.takeHit(p.damage, 8 * (p.vx > 0 ? 1 : -1), blocked);
+        // A fireball hits with its owner's power stat, like any other move.
+        const dmg = Math.round(p.damage * this.fighters[p.owner].power);
+        def.takeHit(dmg, 8 * (p.vx > 0 ? 1 : -1), blocked);
         Effects.spark(p.x, p.y, '#ffd23e', 18);
-        Effects.text(p.x, p.y - 24, String(p.damage), '#ffd23e', 26);
+        Effects.text(p.x, p.y - 24, String(dmg), '#ffd23e', 26);
         Effects.addShake(5);
         if (!blocked) {
           Sound.play('hit');
@@ -427,7 +464,9 @@ const Game = {
     const ctx = this.ctx;
     ctx.save();
     if (Effects.shake > 0) ctx.translate((Math.random() - 0.5) * Effects.shake, (Math.random() - 0.5) * Effects.shake);
-    Render.background(ctx, this.t);
+    // On the select screen the background previews the hovered arena.
+    const arenaKey = this.state === 'select' ? GAME_CONFIG.arenas[Select.arenaCursor].key : this.arena;
+    Render.background(ctx, this.t, arenaKey);
     // Low health: the screen edges throb red while the fight is on.
     const hurt = this.fighters.find((f) => f.hp <= 25 && f.hp > 0);
     if (hurt && this.state === 'fight') {
@@ -438,13 +477,7 @@ const Game = {
       ctx.fillStyle = edge;
       ctx.fillRect(0, 0, 1280, 720);
     }
-    if (this.state !== 'title') {
-      for (const f of this.fighters) Render.shadow(ctx, f);
-      for (const f of this.fighters) Render.fighter(ctx, f, this.t);
-      for (const p of this.projectiles) Render.fireball(ctx, p);
-      Effects.draw(ctx);
-      Render.hud(ctx, this);
-    } else {
+    if (this.state === 'title') {
       for (const f of this.fighters) Render.shadow(ctx, f);
       for (const f of this.fighters) Render.fighter(ctx, f, this.t);
       Effects.draw(ctx);
@@ -456,10 +489,26 @@ const Game = {
         ctx.fillStyle = f.accent;
         ctx.fillText('CPU', f.x, f.y - 170);
       }
-      // The live demo score sits at the bottom of the title.
+      // The live demo score rides in its own dark pill above the floor
+      // emblem, so the two lines of text never sit on each other.
+      const score = `Demo bout — ${this.fighters[0].name} ${this.fighters[0].wins} : ${this.fighters[1].wins} ${this.fighters[1].name}`;
       ctx.font = 'bold 18px Arial, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillText(`Demo bout — KAI ${this.fighters[0].wins} : ${this.fighters[1].wins} MIRA`, 640, 688);
+      const sw = ctx.measureText(score).width;
+      ctx.fillStyle = 'rgba(8,4,24,0.55)';
+      ctx.beginPath(); ctx.roundRect(640 - sw / 2 - 16, 626, sw + 32, 30, 15); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillText(score, 640, 648);
+    } else if (this.state === 'select') {
+      // The demo keeps running behind the panel, but the fighters stay
+      // hidden: their heads would poke out below the cards.
+      Effects.draw(ctx);
+      Select.draw(ctx, this, this.t);
+    } else {
+      for (const f of this.fighters) Render.shadow(ctx, f);
+      for (const f of this.fighters) Render.fighter(ctx, f, this.t);
+      for (const p of this.projectiles) Render.fireball(ctx, p);
+      Effects.draw(ctx);
+      Render.hud(ctx, this);
     }
     if (this.banner) Render.banner(ctx, this.banner.text, this.banner.sub, this.banner.big);
     if (this.paused) Render.banner(ctx, 'PAUSED', 'press P to resume', false);

@@ -132,6 +132,11 @@ const Sound = {
       case 'click':
         this.tone(820, 0, 0.04, 'square', 0.07);
         break;
+      case 'pick':
+        // Two rising notes when a fighter or arena is confirmed.
+        this.tone(523, 0, 0.09, 'square', 0.1);
+        this.tone(784, 0, 0.14, 'square', 0.1, 0.08);
+        break;
       default:
         break;
     }

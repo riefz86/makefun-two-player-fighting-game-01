@@ -11,11 +11,18 @@ class Fighter {
     this.belt = def.belt;
     this.skin = def.skin;
     this.accent = def.accent;
+    // Per-fighter stats from the select screen: walk speed, damage power,
+    // attack reach and body bulk.
+    this.speed = def.speed;
+    this.power = def.power;
+    this.reach = def.reach;
+    this.bulk = def.bulk;
     this.x = x;
     this.y = GAME_CONFIG.groundY;
     this.vx = 0;
     this.vy = 0;
-    this.facing = key === 'kai' ? 1 : -1;
+    // Facing follows the slot: left side faces right, right side faces left.
+    this.facing = x < GAME_CONFIG.width / 2 ? 1 : -1;
     this.hp = 100;
     this.shownHp = 100;
     this.meter = 0;
@@ -56,13 +63,14 @@ class Fighter {
     return { x: this.x - 32, y: this.y - 148, w: 64, h: 148 };
   }
 
-  // The active hit box of the attack in progress, or null.
+  // The active hit box of the attack in progress, or null. Reach scales
+  // with the fighter's own reach stat.
   attackBox() {
     if (!this.attack) return null;
     const m = GAME_CONFIG.moves[this.attack];
     const total = m.startup + m.active;
     if (this.attackT < m.startup || this.attackT >= total) return null;
-    const reach = m.range;
+    const reach = Math.round(m.range * this.reach);
     const x0 = this.facing === 1 ? this.x + 20 : this.x - 20 - reach;
     return { x: x0, y: this.y - 118, w: reach, h: 52 };
   }
@@ -149,7 +157,7 @@ class Fighter {
         this.vx = 0;
       } else if (input.move !== 0) {
         this.state = 'walk';
-        this.vx = input.move * GAME_CONFIG.walkSpeed;
+        this.vx = input.move * GAME_CONFIG.walkSpeed * this.speed;
         this.walkCycle += 1;
       } else {
         this.state = 'idle';

@@ -9,6 +9,11 @@
 // effects (no audio files), an uppercut move per fighter, hit-stop and screen
 // flash, and a deeper arena — all in game/src, still static files only.
 //
+// v3: a character select screen (four fighters with distinct speed, power,
+// reach and bulk) and a second arena (Rain Rooftop: rain, lightning and
+// puddles), with the title's demo-score line moved into its own pill so it
+// never sits on the floor emblem again.
+//
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts

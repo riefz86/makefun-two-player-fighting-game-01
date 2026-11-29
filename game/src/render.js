@@ -3,7 +3,9 @@
 // their current state, so every screenshot shows the fight, not a sprite.
 const Render = {
   // Dusk arena: gradient sky, low sun, city skyline, a torii gate and lanterns.
-  background(ctx, t) {
+  // The rain rooftop lives in Arena; this picks the arena by key.
+  background(ctx, t, arena) {
+    if (arena === 'rain') { Arena.paintRain(ctx, t); return; }
     const W = GAME_CONFIG.width, H = GAME_CONFIG.height, g = GAME_CONFIG.groundY;
     const sky = ctx.createLinearGradient(0, 0, 0, g);
     sky.addColorStop(0, '#1b1040');
@@ -117,13 +119,17 @@ const Render = {
 
   // One fighter, posed by state. Limbs are thick round-capped strokes;
   // the gi is a filled torso with a belt, the head a circle with a headband.
+  // Bulk scales the torso: RYUJI is broad, SABLE is slim.
   fighter(ctx, f, t) {
     const dir = f.facing;
-    const bob = f.state === 'idle' ? Math.sin(t / 18 + (f.key === 'mira' ? 2 : 0)) * 2 : 0;
+    const phase = { kai: 0, mira: 2, ryuji: 4, sable: 1 }[f.key] || 0;
+    const bob = f.state === 'idle' ? Math.sin(t / 18 + phase) * 2 : 0;
     const crouch = f.state === 'block' ? 16 : 0;
     const hipY = f.y - 72 + bob + crouch;
     const shoulderY = f.y - 118 + bob + crouch;
     const headY = f.y - 138 + bob + crouch;
+    const bulk = f.bulk || 1;
+    const halfW = 24 * bulk;
     ctx.save();
     if (f.flash > 0) ctx.globalAlpha = 0.55 + (f.flash % 2) * 0.45;
 
@@ -164,11 +170,11 @@ const Render = {
       ctx.beginPath(); ctx.moveTo(f.x + 8, hipY); ctx.lineTo(backFootX, footY); ctx.stroke();
     }
 
-    // Torso (gi) with belt, lapel and belt knot.
+    // Torso (gi) with belt, lapel and belt knot. Width follows the bulk.
     const lean = f.state === 'hit' ? -dir * 10 : (f.state === 'kick' ? -dir * 8 : (f.state === 'uppercut' ? -dir * 12 : dir * 2));
     ctx.fillStyle = f.color;
     ctx.beginPath();
-    ctx.roundRect(f.x - 24 + lean * 0.4, shoulderY, 48, hipY - shoulderY + 16, 10);
+    ctx.roundRect(f.x - halfW + lean * 0.4, shoulderY, halfW * 2, hipY - shoulderY + 16, 10);
     ctx.fill();
     ctx.strokeStyle = f.dark; ctx.lineWidth = 3;
     ctx.beginPath();
@@ -177,7 +183,7 @@ const Render = {
     ctx.lineTo(f.x + 10 + lean * 0.4, shoulderY + 4);
     ctx.stroke();
     ctx.fillStyle = f.belt;
-    ctx.fillRect(f.x - 24 + lean * 0.4, hipY - 2, 48, 9);
+    ctx.fillRect(f.x - halfW + lean * 0.4, hipY - 2, halfW * 2, 9);
     ctx.fillStyle = f.dark;
     ctx.fillRect(f.x - 5 + lean * 0.4, hipY - 5, 10, 14);
 
@@ -261,6 +267,8 @@ const Render = {
     this.healthBar(ctx, 1280 - 36 - 480, 26, 480, 26, b, true, game.t);
     ctx.font = 'bold 24px Arial, sans-serif';
     ctx.fillStyle = '#fff';
+    // Alignment is set explicitly: healthBar leaves it as 'right' for P2.
+    ctx.textAlign = 'left';
     ctx.fillText(a.name, 40, 82);
     ctx.textAlign = 'right';
     ctx.fillText(b.name, 1240, 82);
@@ -322,11 +330,11 @@ const Render = {
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
-    // Numeric health under the bar's outer edge.
+    // Numeric health at the bar's inner end, clear of the fighter's name.
     ctx.font = 'bold 15px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.textAlign = flip ? 'right' : 'left';
-    ctx.fillText(String(Math.ceil(f.hp)), flip ? x + w : x, y + h + 18);
+    ctx.textAlign = flip ? 'left' : 'right';
+    ctx.fillText(String(Math.ceil(f.hp)), flip ? x : x + w, y + h + 18);
   },
 
   meterBar(ctx, x, y, w, h, f) {
@@ -338,6 +346,10 @@ const Render = {
     if (f.meter >= 50) {
       ctx.fillStyle = '#ffd23e';
       ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center';
+      // Dark outline so the label reads over bright sky, sun or moon.
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#111';
+      ctx.strokeText('SPECIAL READY', x + w / 2, y + h + 14);
       ctx.fillText('SPECIAL READY', x + w / 2, y + h + 14);
     }
   },
@@ -381,9 +393,9 @@ const Render = {
     // Controls.
     ctx.font = 'bold 20px Arial, sans-serif';
     ctx.fillStyle = '#7fd4ff';
-    ctx.fillText('PLAYER 1 — KAI', 400, 340);
+    ctx.fillText('PLAYER 1', 400, 340);
     ctx.fillStyle = '#ff8a94';
-    ctx.fillText('PLAYER 2 — MIRA', 880, 340);
+    ctx.fillText('PLAYER 2', 880, 340);
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText('A / D move   W jump   S block', 400, 372);
@@ -399,13 +411,13 @@ const Render = {
     ctx.beginPath(); ctx.roundRect(-150, -32, 300, 64, 12); ctx.fill();
     ctx.fillStyle = '#111';
     ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText('START FIGHT', 0, 11);
+    ctx.fillText('CHOOSE FIGHTER', 0, 11);
     ctx.restore();
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText('or press ENTER  •  click START or press R after a match to play again', 640, 580);
+    ctx.fillText('or press ENTER  •  click CHOOSE or press R after a match to play again', 640, 580);
     ctx.fillStyle = Sound.muted ? '#ff8a94' : '#7fd4ff';
-    ctx.fillText(`CPU demo fight playing behind this title  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
+    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  2 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
     game.startButton = { x: 490, y: 468, w: 300, h: 64 };
   },
 
@@ -430,7 +442,7 @@ const Render = {
     ctx.fillText('REMATCH', 640, 402);
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText('or press R to fight again', 640, 470);
+    ctx.fillText('or press R to fight again  •  press T for the title to pick new fighters', 640, 470);
     game.rematchButton = { x: 490, y: 360, w: 300, h: 64 };
   },
 };
