@@ -45,9 +45,9 @@ const GAME_CONFIG = {
     },
   },
   arenas: [
-    { key: 'dojo', name: 'NEON DOJO', tag: 'Dusk • lanterns • embers' },
-    { key: 'rain', name: 'RAIN ROOFTOP', tag: 'Night rain • lightning • puddles' },
-    { key: 'blossom', name: 'CHERRY BLOSSOM', tag: 'Pink petals • dusk • soft light' },
+    { key: 'dojo', name: 'NEON DOJO', tag: 'Dusk • lanterns • embers', flavor: 'Where the lanterns watch every bout.' },
+    { key: 'rain', name: 'RAIN ROOFTOP', tag: 'Night rain • lightning • puddles', flavor: 'The storm never stops on this roof.' },
+    { key: 'blossom', name: 'CHERRY BLOSSOM', tag: 'Pink petals • dusk • soft light', flavor: 'Petals fall on every fallen fighter.' },
   ],
   // Moves: each has a reach, damage, timing (frames at 60fps) and meter effect.
   // Punch is fast and short, kick is slower with more reach, uppercut is a

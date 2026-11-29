@@ -30,6 +30,11 @@ class Fighter {
     this.shownHp = 100;
     this.meter = 0;
     this.wins = 0;
+    // Match statistics, tallied over the whole match and shown on the
+    // match-end screen: landed hits, fireballs thrown, damage dealt.
+    this.hits = 0;
+    this.fireballs = 0;
+    this.damageDealt = 0;
     this.state = 'idle';
     this.stateT = 0;
     this.attack = null;

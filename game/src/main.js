@@ -120,6 +120,10 @@ const Game = {
       a.hp = 64; a.shownHp = 64; b.hp = 0; b.shownHp = 0;
       b.state = 'ko'; b.x = 820; b.y = GAME_CONFIG.groundY;
       a.state = 'win';
+      // A two-round match leaves a tally: KAI landed more, MIRA took him
+      // down to 64 health across the two rounds.
+      a.hits = 16; a.fireballs = 2; a.damageDealt = 142;
+      b.hits = 11; b.fireballs = 1; b.damageDealt = 36;
       this.timer = 0;
       this.winner = 0;
       this.banner = null;
@@ -189,6 +193,7 @@ const Game = {
           x: f.x + f.facing * 70, y: f.y - 108, vx: f.facing * 9, owner: this.fighters.indexOf(f), damage: 12,
           color: f.accent,
         });
+        f.fireballs += 1;
         Effects.ring(f.x + f.facing * 70, f.y - 108, f.accent);
         // The named special is shouted as it leaves the hands.
         Effects.text(f.x, f.y - 190, f.special, f.accent, 26);
@@ -248,10 +253,21 @@ const Game = {
       if (!this.demo) this.startDemo();
       this.updateDemo();
       if (Input.wasPressed('Enter')) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; return; }
+      // H opens the how-to-play panel over the title.
+      if (Input.wasPressed('KeyH')) { Sound.play('click'); this.state = 'help'; this.stateT = 0; return; }
       if (Input.clicked && this.startButton) {
         const b = this.startButton;
         if (Input.mouseX >= b.x && Input.mouseX <= b.x + b.w && Input.mouseY >= b.y && Input.mouseY <= b.y + b.h) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; }
       }
+      return;
+    }
+
+    if (this.state === 'help') {
+      // The demo keeps fighting behind the help panel. H, ENTER,
+      // BACKSPACE, ESC or a click closes the panel and goes back.
+      if (!this.demo) this.startDemo();
+      this.updateDemo();
+      if (Input.wasPressed('KeyH') || Input.wasPressed('Enter') || Input.wasPressed('Backspace') || Input.wasPressed('Escape') || Input.clicked) { Sound.play('click'); this.state = 'title'; this.stateT = 0; return; }
       return;
     }
 
@@ -361,6 +377,9 @@ const Game = {
     // Damage scales with the attacker's power stat.
     const dmg = Math.round(m.damage * att.power);
     const blocked = def.state === 'block' && def.facing !== att.facing;
+    // Match statistics: every landed blow counts toward the end screen.
+    att.hits += 1;
+    att.damageDealt += dmg;
     // Caught before takeHit flips the defender to 'hit': were they mid-swing?
     const wasAttacking = ['punch', 'kick', 'uppercut', 'special'].includes(def.state);
     const hx = box.x + (att.facing === 1 ? box.w : 0);
@@ -420,6 +439,9 @@ const Game = {
         // A fireball hits with its owner's power stat, like any other move.
         const dmg = Math.round(p.damage * this.fighters[p.owner].power);
         def.takeHit(dmg, 8 * (p.vx > 0 ? 1 : -1), blocked);
+        // Match statistics: the fireball counts as a landed hit for its owner.
+        this.fighters[p.owner].hits += 1;
+        this.fighters[p.owner].damageDealt += dmg;
         Effects.spark(p.x, p.y, '#ffd23e', 18);
         Effects.text(p.x, p.y - 24, String(dmg), '#ffd23e', 26);
         Effects.addShake(5);
@@ -508,7 +530,7 @@ const Game = {
       ctx.fillStyle = edge;
       ctx.fillRect(0, 0, 1280, 720);
     }
-    if (this.state === 'title') {
+    if (this.state === 'title' || this.state === 'help') {
       for (const f of this.fighters) Render.shadow(ctx, f);
       for (const f of this.fighters) Render.fighter(ctx, f, this.t);
       Effects.draw(ctx);
@@ -529,6 +551,8 @@ const Game = {
       ctx.beginPath(); ctx.roundRect(640 - sw / 2 - 16, 626, sw + 32, 30, 15); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.fillText(score, 640, 648);
+      // The how-to-play panel sits on top of the title screen.
+      if (this.state === 'help') Render.help(ctx);
     } else if (this.state === 'select') {
       // The demo keeps running behind the panel, but the fighters stay
       // hidden: their heads would poke out below the cards.

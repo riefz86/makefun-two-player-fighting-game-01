@@ -32,7 +32,7 @@ Then open http://localhost:8080 — or open `game/index.html` directly in a desk
 | Player 1 | A / D | W | S | F | G | J | H |
 | Player 2 | ← / → | ↑ | ↓ | K | L | U | O |
 
-Press ENTER or click CHOOSE FIGHTER to pick a fighter and an arena. On the select screen Player 1 moves with A / D and confirms with F, Player 2 with ← / → and K; BACKSPACE goes a step back. The versus screen shows both fighters and their stats — press ENTER to skip it. After a match, press R or click REMATCH to fight again with the same picks, or T to go back to the title and pick new fighters. Press P to pause; from the pause screen, T quits to the title. Fireball costs half a meter bar; meter builds as you deal and take damage. Blocking cuts damage to a fifth.
+Press ENTER or click CHOOSE FIGHTER to pick a fighter and an arena, or press H on the title for how to play. On the select screen Player 1 moves with A / D and confirms with F, Player 2 with ← / → and K; BACKSPACE goes a step back. The versus screen shows both fighters and their stats — press ENTER to skip it. After a match, press R or click REMATCH to fight again with the same picks, or T to go back to the title and pick new fighters. The match-end screen shows each fighter's hits, fireballs and damage dealt. Press P to pause; from the pause screen, T quits to the title. Fireball costs half a meter bar; meter builds as you deal and take damage. Blocking cuts damage to a fifth.
 
 ## How it works
 

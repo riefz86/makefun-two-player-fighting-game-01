@@ -422,7 +422,7 @@ const Render = {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText('or press ENTER  •  click CHOOSE or press R after a match to play again', 640, 580);
     ctx.fillStyle = Sound.muted ? '#ff8a94' : '#7fd4ff';
-    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  3 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
+    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  3 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}  •  press H for how to play`, 640, 612);
     game.startButton = { x: 490, y: 468, w: 300, h: 64 };
   },
 
@@ -434,25 +434,33 @@ const Render = {
     ctx.font = 'bold 88px Arial, sans-serif';
     ctx.lineWidth = 12;
     ctx.strokeStyle = '#111';
-    ctx.strokeText(`${w.name} WINS!`, 640, 260);
+    ctx.strokeText(`${w.name} WINS!`, 640, 235);
     ctx.fillStyle = '#ffd23e';
-    ctx.fillText(`${w.name} WINS!`, 640, 260);
+    ctx.fillText(`${w.name} WINS!`, 640, 235);
     ctx.font = 'bold 28px Arial, sans-serif';
     ctx.fillStyle = '#fff';
-    ctx.fillText(`Rounds  ${game.fighters[0].wins}  —  ${game.fighters[1].wins}`, 640, 315);
+    ctx.fillText(`Rounds  ${game.fighters[0].wins}  —  ${game.fighters[1].wins}`, 640, 290);
     // The winner's own words, under the score.
     ctx.font = 'italic 22px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(`"${w.winQuote}"`, 640, 350);
+    ctx.fillText(`"${w.winQuote}"`, 640, 325);
+    // Match statistics: hits landed, fireballs thrown, damage dealt.
+    ctx.font = '20px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 2; i++) {
+      const f = game.fighters[i];
+      const fireWord = f.fireballs === 1 ? 'fireball' : 'fireballs';
+      ctx.fillText(`${f.name} — ${f.hits} hits · ${f.fireballs} ${fireWord} · ${f.damageDealt} damage`, 640, 368 + i * 28);
+    }
     ctx.fillStyle = '#ffd23e';
-    ctx.beginPath(); ctx.roundRect(490, 360, 300, 64, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(490, 440, 300, 64, 12); ctx.fill();
     ctx.fillStyle = '#111';
     ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText('REMATCH', 640, 402);
+    ctx.fillText('REMATCH', 640, 482);
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText('or press R to fight again  •  press T for the title to pick new fighters', 640, 470);
-    game.rematchButton = { x: 490, y: 360, w: 300, h: 64 };
+    ctx.fillText('or press R to fight again  •  press T for the title to pick new fighters', 640, 545);
+    game.rematchButton = { x: 490, y: 440, w: 300, h: 64 };
   },
 
   // The versus screen: both picked fighters face off with a tale of the
@@ -506,6 +514,10 @@ const Render = {
     ctx.font = 'bold 24px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText(`in the ${arena.name}`, 640, 436);
+    // One line of flavour for the arena.
+    ctx.font = 'italic 16px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText(arena.flavor, 640, 464);
     // Tale of the tape: three stats, P1's bars growing left from the
     // centre, P2's growing right, so the longer side is winning the stat.
     const stats = [['SPD', 'spd'], ['PWR', 'pwr'], ['RNG', 'rng']];
@@ -523,9 +535,66 @@ const Render = {
         ctx.fillRect(640 + 34 + s * 26, y - 8, 22, 12);
       }
     });
+    // Controls recap, so nobody walks into round 1 guessing.
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillText('P1: A/D move · W jump · S block · F punch · G kick · J uppercut · H fireball', 640, 590);
+    ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · K punch · L kick · U uppercut · O fireball', 640, 614);
     // Skip hint.
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.fillText('press ENTER to start the fight now', 640, 640);
+  },
+
+  // How to play: the rules, the controls, the moves and the arenas, on one
+  // panel over the title screen. H or ENTER closes it again.
+  help(ctx) {
+    ctx.fillStyle = 'rgba(10,6,32,0.72)';
+    ctx.fillRect(0, 0, 1280, 720);
+    // Panel.
+    ctx.fillStyle = 'rgba(16,12,40,0.95)';
+    ctx.beginPath(); ctx.roundRect(280, 60, 720, 600, 16); ctx.fill();
+    ctx.strokeStyle = '#ffd23e';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(280, 60, 720, 600, 16); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.fillStyle = '#ffd23e';
+    ctx.fillText('HOW TO PLAY', 640, 122);
+    const head = (y, text) => {
+      ctx.font = 'bold 19px Arial, sans-serif';
+      ctx.fillStyle = '#7fd4ff';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, 320, y);
+    };
+    const body = (y, text) => {
+      ctx.font = '17px Arial, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, 320, y);
+    };
+    head(168, 'THE MATCH');
+    body(194, 'First to win 2 rounds takes the match. Each round lasts 60 seconds.');
+    body(218, 'If time runs out, the fighter with more health wins the round.');
+    head(262, 'CONTROLS');
+    body(288, 'Player 1:  A / D move  •  W jump  •  S block  •  F punch  •  G kick');
+    body(312, '              J uppercut  •  H fireball');
+    body(336, 'Player 2:  ← / → move  •  ↑ jump  •  ↓ block  •  K punch  •  L kick');
+    body(360, '              U uppercut  •  O fireball');
+    head(404, 'MOVES');
+    body(430, 'Punch is fast and short. Kick reaches further. Uppercut launches');
+    body(454, 'the foe into the air. Fireball flies across the whole arena and');
+    body(478, 'costs half a meter bar — every fighter has a named fireball in');
+    body(502, 'their own colour: KAI Azure Bolt, MIRA Ember Rush, RYUJI Verdant');
+    body(526, 'Crash, SABLE Violet Arc.');
+    head(570, 'ARENAS & TIPS');
+    body(596, 'Pick Neon Dojo, Rain Rooftop or Cherry Blossom after your fighters.');
+    body(620, 'Blocking cuts damage to a fifth. Meter builds as you deal and take');
+    body(644, 'damage. P pauses, M mutes, T quits to the title from the pause screen.');
+    // Close hint, under the panel.
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.textAlign = 'center';
+    ctx.fillText('press H or ENTER to go back', 640, 692);
   },
 };
