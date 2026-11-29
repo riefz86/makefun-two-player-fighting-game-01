@@ -46,9 +46,12 @@ const Select = {
     return { x: x0 + i * (w + gap), y: 150, w, h };
   },
 
+  // Arena cards on one row, centred, for as many arenas as the
+  // configuration offers: the row grows from two cards to three.
   arenaRect(i) {
+    const n = GAME_CONFIG.arenas.length;
     const w = 300, h = 110, gap = 40;
-    const total = 2 * w + gap;
+    const total = n * w + (n - 1) * gap;
     const x0 = (GAME_CONFIG.width - total) / 2;
     return { x: x0 + i * (w + gap), y: 500, w, h };
   },
@@ -166,6 +169,10 @@ const Select = {
     ctx.font = 'bold 15px Arial, sans-serif';
     ctx.fillStyle = def.accent;
     ctx.fillText(def.style, r.x + r.w / 2, r.y + 66);
+    // The named fireball special, under the style.
+    ctx.font = 'italic 14px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillText(`Fireball: ${def.special}`, r.x + r.w / 2, r.y + 88);
     // Live preview: the fighter stands on the card's floor, idling.
     const fx = r.x + r.w / 2, fy = r.y + 252;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -218,11 +225,15 @@ const Select = {
     const chosen = this.step === 'arena' && this.arenaCursor === i;
     ctx.fillStyle = 'rgba(16,12,40,0.88)';
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 12); ctx.fill();
-    // Sky swatch: dusk gradient for the dojo, night blue for the rooftop.
+    // Sky swatch: dusk gradient for the dojo, night blue for the rooftop,
+    // rose pink for the blossom grove.
     const sw = ctx.createLinearGradient(r.x, r.y, r.x, r.y + 52);
     if (arena.key === 'rain') {
       sw.addColorStop(0, '#070718');
       sw.addColorStop(1, '#2c3a6e');
+    } else if (arena.key === 'blossom') {
+      sw.addColorStop(0, '#6b3a72');
+      sw.addColorStop(1, '#d97a9c');
     } else {
       sw.addColorStop(0, '#7b2d8b');
       sw.addColorStop(1, '#ffb347');
@@ -236,6 +247,15 @@ const Select = {
         const rx = r.x + 30 + k * 32;
         ctx.beginPath(); ctx.moveTo(rx, r.y + 16); ctx.lineTo(rx - 3, r.y + 48); ctx.stroke();
       }
+    } else if (arena.key === 'blossom') {
+      // Pink petals drifting over the grove's dusk sky.
+      ctx.fillStyle = '#ffb7d5';
+      const spots = [[40, 20, 4], [90, 32, 5], [140, 18, 4], [190, 38, 5], [230, 24, 4], [120, 44, 3], [200, 14, 3]];
+      for (const [dx, dy, rr] of spots) {
+        ctx.beginPath(); ctx.ellipse(r.x + dx, r.y + dy, rr, rr * 0.55, 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#ffd6e8';
+      ctx.beginPath(); ctx.arc(r.x + r.w - 50, r.y + 32, 12, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.fillStyle = '#ffd9a0';
       ctx.beginPath(); ctx.arc(r.x + r.w - 50, r.y + 32, 16, 0, Math.PI * 2); ctx.fill();

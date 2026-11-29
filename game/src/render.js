@@ -3,9 +3,11 @@
 // their current state, so every screenshot shows the fight, not a sprite.
 const Render = {
   // Dusk arena: gradient sky, low sun, city skyline, a torii gate and lanterns.
-  // The rain rooftop lives in Arena; this picks the arena by key.
+  // The rain rooftop and the blossom grove live in Arena; this picks the
+  // arena by key.
   background(ctx, t, arena) {
     if (arena === 'rain') { Arena.paintRain(ctx, t); return; }
+    if (arena === 'blossom') { Arena.paintBlossom(ctx, t); return; }
     const W = GAME_CONFIG.width, H = GAME_CONFIG.height, g = GAME_CONFIG.groundY;
     const sky = ctx.createLinearGradient(0, 0, 0, g);
     sky.addColorStop(0, '#1b1040');
@@ -245,17 +247,20 @@ const Render = {
     ctx.restore();
   },
 
+  // A fireball in its owner's colours: every fighter's special looks
+  // different in flight, so KAI's bolt is blue and SABLE's arc is violet.
   fireball(ctx, p) {
+    const col = p.color || '#ffb347';
     const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 34);
     grad.addColorStop(0, '#fff7ae');
-    grad.addColorStop(0.35, '#ffb347');
-    grad.addColorStop(0.7, '#ff5a28');
+    grad.addColorStop(0.35, col);
+    grad.addColorStop(0.7, col);
     grad.addColorStop(1, 'rgba(255,80,40,0)');
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd23e';
+    ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(p.x - 14, p.y, 6, 0, Math.PI * 2); ctx.fill();
   },
 
@@ -417,7 +422,7 @@ const Render = {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText('or press ENTER  •  click CHOOSE or press R after a match to play again', 640, 580);
     ctx.fillStyle = Sound.muted ? '#ff8a94' : '#7fd4ff';
-    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  2 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
+    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  3 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
     game.startButton = { x: 490, y: 468, w: 300, h: 64 };
   },
 
@@ -435,6 +440,10 @@ const Render = {
     ctx.font = 'bold 28px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText(`Rounds  ${game.fighters[0].wins}  —  ${game.fighters[1].wins}`, 640, 315);
+    // The winner's own words, under the score.
+    ctx.font = 'italic 22px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText(`"${w.winQuote}"`, 640, 350);
     ctx.fillStyle = '#ffd23e';
     ctx.beginPath(); ctx.roundRect(490, 360, 300, 64, 12); ctx.fill();
     ctx.fillStyle = '#111';
@@ -444,5 +453,79 @@ const Render = {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText('or press R to fight again  •  press T for the title to pick new fighters', 640, 470);
     game.rematchButton = { x: 490, y: 360, w: 300, h: 64 };
+  },
+
+  // The versus screen: both picked fighters face off with a tale of the
+  // tape — speed, power and reach compared side by side — before the
+  // first round begins. ENTER skips it.
+  vs(ctx, game, t) {
+    ctx.fillStyle = 'rgba(10,6,32,0.6)';
+    ctx.fillRect(0, 0, 1280, 720);
+    const [pk1, pk2] = [game.picks.p1, game.picks.p2];
+    const [d1, d2] = [GAME_CONFIG.fighters[pk1], GAME_CONFIG.fighters[pk2]];
+    const arena = GAME_CONFIG.arenas.find((a) => a.key === game.arena) || GAME_CONFIG.arenas[0];
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.fillStyle = '#ffd23e';
+    ctx.fillText('FIRST TO 2 ROUNDS', 640, 110);
+    // The two fighters, standing on the floor and facing each other.
+    const f1 = new Fighter(pk1, 330);
+    f1.y = GAME_CONFIG.groundY; f1.facing = 1; f1.state = 'idle'; f1.stateT = 0;
+    const f2 = new Fighter(pk2, 950);
+    f2.y = GAME_CONFIG.groundY; f2.facing = -1; f2.state = 'idle'; f2.stateT = 0;
+    this.shadow(ctx, f1);
+    this.shadow(ctx, f2);
+    this.fighter(ctx, f1, t);
+    this.fighter(ctx, f2, t);
+    // Names and styles above the fighters.
+    ctx.font = 'bold 44px Arial, sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(d1.name, 330, 200);
+    ctx.fillText(d2.name, 950, 200);
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillStyle = d1.accent;
+    ctx.fillText(d1.style, 330, 230);
+    ctx.fillStyle = d2.accent;
+    ctx.fillText(d2.style, 950, 230);
+    // Each fighter's named fireball special, under the style.
+    ctx.font = 'italic 16px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillText(`Fireball: ${d1.special}`, 330, 256);
+    ctx.fillText(`Fireball: ${d2.special}`, 950, 256);
+    // The big VS in the middle.
+    ctx.font = 'bold 96px Arial, sans-serif';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#111';
+    ctx.strokeText('VS', 640, 380);
+    const vgrad = ctx.createLinearGradient(0, 300, 0, 390);
+    vgrad.addColorStop(0, '#ffd23e');
+    vgrad.addColorStop(1, '#ff5a28');
+    ctx.fillStyle = vgrad;
+    ctx.fillText('VS', 640, 380);
+    // Where the fight happens.
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`in the ${arena.name}`, 640, 436);
+    // Tale of the tape: three stats, P1's bars growing left from the
+    // centre, P2's growing right, so the longer side is winning the stat.
+    const stats = [['SPD', 'spd'], ['PWR', 'pwr'], ['RNG', 'rng']];
+    stats.forEach(([label, key], row) => {
+      const y = 486 + row * 30;
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillText(label, 640, y + 5);
+      for (let s = 0; s < 5; s++) {
+        const filled1 = s < d1.bars[key];
+        const filled2 = s < d2.bars[key];
+        ctx.fillStyle = filled1 ? '#2f7bff' : 'rgba(255,255,255,0.15)';
+        ctx.fillRect(640 - 34 - (s + 1) * 26, y - 8, 22, 12);
+        ctx.fillStyle = filled2 ? '#ff3b4e' : 'rgba(255,255,255,0.15)';
+        ctx.fillRect(640 + 34 + s * 26, y - 8, 22, 12);
+      }
+    });
+    // Skip hint.
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText('press ENTER to start the fight now', 640, 640);
   },
 };

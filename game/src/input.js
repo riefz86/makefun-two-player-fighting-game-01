@@ -16,6 +16,9 @@ const Input = {
         Sound.unlock();
         if (e.code === 'KeyM') Sound.toggleMute();
         if (e.code === 'KeyP') Game.togglePause();
+        // T quits to the title from the pause screen (and from the
+        // match-end screen, where the game itself also listens for it).
+        if (e.code === 'KeyT') Game.quitToTitle();
       }
       this.keys[e.code] = true;
     });

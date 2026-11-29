@@ -48,7 +48,13 @@ const Game = {
       // A staged ?shot= scene is frozen: the game draws one fixed real state
       // so a screenshot captures exactly that moment, every time.
       if (!this.frozen) {
-        for (let i = 0; i < Math.round(dt); i++) this.update();
+        // Edge-triggered presses live for exactly one update: a slow frame
+        // runs several updates, and without this a single tap would move
+        // a menu cursor twice or confirm two steps at once.
+        for (let i = 0; i < Math.round(dt); i++) {
+          this.update();
+          Input.endFrame();
+        }
       }
       this.draw();
       Input.endFrame();
@@ -181,8 +187,11 @@ const Game = {
         f.pendingProjectile = false;
         this.projectiles.push({
           x: f.x + f.facing * 70, y: f.y - 108, vx: f.facing * 9, owner: this.fighters.indexOf(f), damage: 12,
+          color: f.accent,
         });
         Effects.ring(f.x + f.facing * 70, f.y - 108, f.accent);
+        // The named special is shouted as it leaves the hands.
+        Effects.text(f.x, f.y - 190, f.special, f.accent, 26);
         Sound.play('fireball');
       }
     }
@@ -208,6 +217,19 @@ const Game = {
 
   togglePause() {
     if (['fight', 'intro', 'roundEnd'].includes(this.state)) this.paused = !this.paused;
+  },
+
+  // From the pause screen, T abandons the match and goes back to the
+  // title so a new fighter and arena can be picked. The demo restarts
+  // fresh behind the title, as if the match never happened.
+  quitToTitle() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.demo = false;
+    this.state = 'title';
+    this.stateT = 0;
+    this.projectiles = [];
+    this.banner = null;
   },
 
   update() {
@@ -239,7 +261,16 @@ const Game = {
       this.updateDemo();
       const done = Select.update(this);
       if (done === 'title') { this.state = 'title'; this.stateT = 0; return; }
-      if (done === 'start') { this.startMatch(); return; }
+      if (done === 'start') { this.state = 'vs'; this.stateT = 0; return; }
+      return;
+    }
+
+    if (this.state === 'vs') {
+      // The versus screen: ENTER or a click skips straight to the fight,
+      // otherwise the bout starts by itself after a beat. The first few
+      // frames ignore input so the confirming key or click cannot skip it.
+      if (this.stateT >= 8 && (Input.wasPressed('Enter') || Input.clicked)) { Sound.play('click'); this.startMatch(); return; }
+      if (this.stateT >= 100) { this.startMatch(); return; }
       return;
     }
 
@@ -381,7 +412,7 @@ const Game = {
   updateProjectiles() {
     for (const p of this.projectiles) {
       p.x += p.vx;
-      if (Math.random() < 0.6) Effects.spark(p.x, p.y, '#ffb347', 1);
+      if (Math.random() < 0.6) Effects.spark(p.x, p.y, p.color || '#ffb347', 1);
       const def = this.fighters[1 - p.owner];
       const body = def.bodyBox();
       if (p.x > body.x && p.x < body.x + body.w && p.y > body.y && p.y < body.y + body.h) {
@@ -503,6 +534,9 @@ const Game = {
       // hidden: their heads would poke out below the cards.
       Effects.draw(ctx);
       Select.draw(ctx, this, this.t);
+    } else if (this.state === 'vs') {
+      // Versus screen: the picked fighters face off over the arena.
+      Render.vs(ctx, this, this.t);
     } else {
       for (const f of this.fighters) Render.shadow(ctx, f);
       for (const f of this.fighters) Render.fighter(ctx, f, this.t);
@@ -519,6 +553,7 @@ const Game = {
       ctx.textAlign = 'center';
       ctx.fillText('P1: A/D move · W jump · S block · F punch · G kick · J uppercut · H fireball', 640, 400);
       ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · K punch · L kick · U uppercut · O fireball', 640, 426);
+      ctx.fillText('press T to quit to the title and pick new fighters', 640, 452);
     }
     if (this.state === 'matchEnd') Render.matchEnd(ctx, this);
     ctx.restore();

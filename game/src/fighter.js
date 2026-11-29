@@ -12,11 +12,14 @@ class Fighter {
     this.skin = def.skin;
     this.accent = def.accent;
     // Per-fighter stats from the select screen: walk speed, damage power,
-    // attack reach and body bulk.
+    // attack reach and body bulk. The named fireball special and the win
+    // quote travel with the fighter into the match.
     this.speed = def.speed;
     this.power = def.power;
     this.reach = def.reach;
     this.bulk = def.bulk;
+    this.special = def.special;
+    this.winQuote = def.winQuote;
     this.x = x;
     this.y = GAME_CONFIG.groundY;
     this.vx = 0;

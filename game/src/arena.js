@@ -10,6 +10,8 @@ const Arena = {
   nextFlash: 420,
   bolt: null,
   ready: false,
+  // Cherry blossom petals, drifting down over the third arena.
+  petals: [],
 
   // Fill the sky with the first rain so the arena never starts dry.
   init() {
@@ -21,6 +23,21 @@ const Arena = {
         y: Math.random() * 720,
         len: 14 + Math.random() * 14,
         spd: 13 + Math.random() * 6,
+      });
+    }
+    // The blossom grove starts in full bloom: petals everywhere.
+    const petalColors = ['#ffb7d5', '#ff9ecf', '#ffd6e8', '#ff8fc0'];
+    for (let i = 0; i < 70; i++) {
+      this.petals.push({
+        x: Math.random() * 1280,
+        y: Math.random() * 720,
+        size: 3 + Math.random() * 4,
+        fall: 0.5 + Math.random() * 0.9,
+        sway: 0.6 + Math.random() * 1.2,
+        phase: Math.random() * Math.PI * 2,
+        color: petalColors[i % petalColors.length],
+        spin: (Math.random() - 0.5) * 0.06,
+        angle: Math.random() * Math.PI,
       });
     }
   },
@@ -60,6 +77,20 @@ const Arena = {
     if (this.flash > 0) {
       this.flash *= 0.86;
       if (this.flash < 0.03) { this.flash = 0; this.bolt = null; }
+    }
+    // Blossom petals drift down and sway side to side as they fall.
+    // A petal that reaches the floor is reborn at the top of the sky,
+    // so the grove is always in bloom.
+    for (const p of this.petals) {
+      p.y += p.fall;
+      p.x += Math.sin(t / 30 + p.phase) * p.sway;
+      p.angle += p.spin;
+      if (p.y > 640) {
+        p.y = -12;
+        p.x = Math.random() * 1280;
+      }
+      if (p.x < -20) p.x = 1300;
+      if (p.x > 1300) p.x = -20;
     }
   },
 
@@ -174,6 +205,116 @@ const Arena = {
     vig.addColorStop(0, 'rgba(0,0,0,0)');
     vig.addColorStop(1, 'rgba(0,0,0,0.35)');
     ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+  },
+
+  // The cherry blossom grove at dusk: pink petals over a warm garden.
+  paintBlossom(ctx, t) {
+    const W = GAME_CONFIG.width, H = GAME_CONFIG.height, g = GAME_CONFIG.groundY;
+    // A soft dusk sky, rose at the horizon and lavender overhead.
+    const sky = ctx.createLinearGradient(0, 0, 0, g);
+    sky.addColorStop(0, '#241a4d');
+    sky.addColorStop(0.55, '#6b3a72');
+    sky.addColorStop(1, '#d97a9c');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, g + 2);
+    // A low pale sun sinking behind the hills.
+    ctx.fillStyle = 'rgba(255,214,170,0.9)';
+    ctx.beginPath(); ctx.arc(1010, 470, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,214,170,0.25)';
+    ctx.beginPath(); ctx.arc(1010, 470, 92, 0, Math.PI * 2); ctx.fill();
+    // Rounded hills, darker in front.
+    const hill = (y0, col) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(0, g + 2);
+      ctx.lineTo(0, y0 + 120);
+      ctx.bezierCurveTo(280, y0, 620, y0 + 130, 1280, y0 + 40);
+      ctx.lineTo(1280, g + 2);
+      ctx.closePath(); ctx.fill();
+    };
+    hill(400, '#4a2a55');
+    hill(470, '#33204a');
+    // A stone pagoda on the right hill, lit windows glowing warm.
+    ctx.fillStyle = '#1c1426';
+    ctx.fillRect(1080, 330, 90, 170);
+    for (let i = 0; i < 3; i++) {
+      const ry = 330 - i * 26;
+      ctx.fillStyle = '#2a1c38';
+      ctx.beginPath();
+      ctx.moveTo(1060, ry + 24); ctx.lineTo(1190, ry + 24); ctx.lineTo(1170, ry); ctx.lineTo(1080, ry); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#ffd9a0';
+    for (let i = 0; i < 3; i++) ctx.fillRect(1104 + (i % 2) * 34, 370 + i * 44, 14, 18);
+    // Two blossom trees frame the fighting ground.
+    const tree = (tx, flip) => {
+      ctx.strokeStyle = '#2a1620';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(tx, g + 2); ctx.lineTo(tx + (flip ? -26 : 26), 430); ctx.stroke();
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(tx + (flip ? -26 : 26), 430); ctx.lineTo(tx + (flip ? -70 : 70), 350); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx + (flip ? -26 : 26), 430); ctx.lineTo(tx + (flip ? 10 : -10), 340); ctx.stroke();
+      // Canopy: clusters of pink blossoms.
+      const puffs = [[-70, 350, 62], [10, 340, 58], [-20, 300, 66], [50, 380, 48], [-110, 390, 44]];
+      for (const [dx, dy, r] of puffs) {
+        ctx.fillStyle = '#ff9ecf';
+        ctx.beginPath(); ctx.arc(tx + dx, dy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffb7d5';
+        ctx.beginPath(); ctx.arc(tx + dx - 14, dy - 12, r * 0.62, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    tree(120, false);
+    tree(1160, true);
+    // Stone lanterns guarding the floor's edge.
+    const lantern = (lx) => {
+      ctx.fillStyle = '#241a30';
+      ctx.fillRect(lx - 8, 540, 16, 80);
+      ctx.fillRect(lx - 22, 500, 44, 40);
+      ctx.fillStyle = '#ffe6a8';
+      ctx.fillRect(lx - 12, 512, 24, 18);
+      ctx.fillStyle = '#241a30';
+      ctx.beginPath(); ctx.moveTo(lx - 30, 500); ctx.lineTo(lx + 30, 500); ctx.lineTo(lx + 16, 478); ctx.lineTo(lx - 16, 478); ctx.closePath(); ctx.fill();
+    };
+    lantern(210);
+    lantern(1070);
+    // A warm wooden floor, scattered with fallen petals.
+    const floor = ctx.createLinearGradient(0, g, 0, H);
+    floor.addColorStop(0, '#8a5240');
+    floor.addColorStop(1, '#4a2a20');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, g, W, H - g);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 2;
+    for (let y = g + 14; y < H; y += 18) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#ff9ecf' : '#ffb7d5';
+      const px = (i * 173) % 1280;
+      const py = g + 12 + ((i * 37) % 84);
+      ctx.beginPath(); ctx.ellipse(px, py, 5, 2.5, (i % 5) * 0.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // The floor emblem, so the grove still signs its name.
+    ctx.strokeStyle = 'rgba(255,183,213,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(640, 668, 150, 14, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,183,213,0.55)';
+    ctx.font = 'bold 15px Arial, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('CHERRY BLOSSOM', 640, 673);
+    // Falling petals in front of everything.
+    for (const p of this.petals) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // Gentle corner vignette, like the other arenas.
+    const vig2 = ctx.createRadialGradient(640, 360, 300, 640, 360, 780);
+    vig2.addColorStop(0, 'rgba(0,0,0,0)');
+    vig2.addColorStop(1, 'rgba(0,0,0,0.3)');
+    ctx.fillStyle = vig2;
     ctx.fillRect(0, 0, W, H);
   },
 };

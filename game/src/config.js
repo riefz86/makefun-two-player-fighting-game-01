@@ -1,8 +1,9 @@
 // Neon Dojo — configuration: arena, fighters, moves and controls.
 // One screen, two fighters, best of 3 rounds, 60 seconds a round.
 // Four fighters to choose from: each has its own walk speed, damage power,
-// reach and bulk, plus 1-5 display bars for the select screen. Two arenas:
-// the dusk dojo and a rain rooftop at night.
+// reach and bulk, plus 1-5 display bars for the select screen, a named
+// fireball special and a win quote for the match-end screen. Three arenas:
+// the dusk dojo, a rain rooftop at night, and a cherry blossom grove.
 const GAME_CONFIG = {
   width: 1280,
   height: 720,
@@ -17,31 +18,36 @@ const GAME_CONFIG = {
     kai: {
       name: 'KAI', color: '#2f7bff', dark: '#163e8f', belt: '#ffd23e',
       skin: '#f2c79b', accent: '#7fd4ff',
-      style: 'BALANCED', speed: 1.0, power: 1.0, reach: 1.0, bulk: 1.0,
+      style: 'BALANCED', special: 'AZURE BOLT', winQuote: 'The dojo remembers.',
+      speed: 1.0, power: 1.0, reach: 1.0, bulk: 1.0,
       bars: { spd: 3, pwr: 3, rng: 3 },
     },
     mira: {
       name: 'MIRA', color: '#ff3b4e', dark: '#8f1420', belt: '#1c1c22',
       skin: '#e8b08a', accent: '#ffb347',
-      style: 'SWIFT', speed: 1.18, power: 0.9, reach: 0.95, bulk: 0.92,
+      style: 'SWIFT', special: 'EMBER RUSH', winQuote: 'Too fast for you.',
+      speed: 1.18, power: 0.9, reach: 0.95, bulk: 0.92,
       bars: { spd: 5, pwr: 2, rng: 3 },
     },
     ryuji: {
       name: 'RYUJI', color: '#2fae5f', dark: '#14532d', belt: '#1c1c22',
       skin: '#d9a06b', accent: '#b6ff5e',
-      style: 'HEAVY', speed: 0.82, power: 1.28, reach: 1.05, bulk: 1.28,
+      style: 'HEAVY', special: 'VERDANT CRASH', winQuote: 'Strength wins.',
+      speed: 0.82, power: 1.28, reach: 1.05, bulk: 1.28,
       bars: { spd: 2, pwr: 5, rng: 3 },
     },
     sable: {
       name: 'SABLE', color: '#8b5cf6', dark: '#3b1d8f', belt: '#ffd23e',
       skin: '#c98d5f', accent: '#e0aaff',
-      style: 'LONG REACH', speed: 1.08, power: 0.88, reach: 1.22, bulk: 0.88,
+      style: 'LONG REACH', special: 'VIOLET ARC', winQuote: 'Reach is everything.',
+      speed: 1.08, power: 0.88, reach: 1.22, bulk: 0.88,
       bars: { spd: 4, pwr: 2, rng: 5 },
     },
   },
   arenas: [
     { key: 'dojo', name: 'NEON DOJO', tag: 'Dusk • lanterns • embers' },
     { key: 'rain', name: 'RAIN ROOFTOP', tag: 'Night rain • lightning • puddles' },
+    { key: 'blossom', name: 'CHERRY BLOSSOM', tag: 'Pink petals • dusk • soft light' },
   ],
   // Moves: each has a reach, damage, timing (frames at 60fps) and meter effect.
   // Punch is fast and short, kick is slower with more reach, uppercut is a
