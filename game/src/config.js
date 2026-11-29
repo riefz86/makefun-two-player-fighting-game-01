@@ -20,15 +20,17 @@ const GAME_CONFIG = {
     },
   },
   // Moves: each has a reach, damage, timing (frames at 60fps) and meter effect.
-  // Punch is fast and short, kick is slower with more reach, fireball flies
+  // Punch is fast and short, kick is slower with more reach, uppercut is a
+  // short rising blow that launches the foe into the air, and fireball flies
   // across the whole arena but costs half a meter bar.
   moves: {
     punch: { range: 82, damage: 6, startup: 4, active: 4, recovery: 10, meter: 9, knock: 3, label: 'PUNCH' },
     kick: { range: 112, damage: 9, startup: 7, active: 5, recovery: 14, meter: 13, knock: 6, label: 'KICK' },
+    uppercut: { range: 70, damage: 11, startup: 9, active: 4, recovery: 18, meter: 15, knock: 10, launch: true, label: 'UPPERCUT' },
     special: { range: 999, damage: 12, startup: 12, active: 0, recovery: 20, meter: -50, knock: 8, label: 'FIREBALL' },
   },
   controls: {
-    p1: { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', punch: 'KeyF', kick: 'KeyG', special: 'KeyH' },
-    p2: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', punch: 'KeyK', kick: 'KeyL', special: 'KeyO' },
+    p1: { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', punch: 'KeyF', kick: 'KeyG', uppercut: 'KeyJ', special: 'KeyH' },
+    p2: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', punch: 'KeyK', kick: 'KeyL', uppercut: 'KeyU', special: 'KeyO' },
   },
 };

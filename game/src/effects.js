@@ -1,8 +1,9 @@
-// Neon Dojo — hit sparks, floating damage numbers and screen shake.
+// Neon Dojo — hit sparks, floating damage numbers, screen shake and flash.
 const Effects = {
   particles: [],
   texts: [],
   shake: 0,
+  flash: 0,
 
   spark(x, y, color, count) {
     for (let i = 0; i < (count || 14); i++) {
@@ -19,12 +20,41 @@ const Effects = {
     this.particles.push({ x, y, vx: 0, vy: 0, life: 18, max: 18, color, size: 6, ring: true });
   },
 
-  text(x, y, str, color) {
-    this.texts.push({ x, y, str, color, life: 40 });
+  text(x, y, str, color, size) {
+    this.texts.push({ x, y, str, color, life: 40, size: size || 26 });
+  },
+
+  // A heavy hit: a wide burst of sparks in three colors plus a shockwave ring.
+  burst(x, y, color) {
+    const colors = [color, '#ffffff', '#ffd23e'];
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 3 + Math.random() * 6;
+      this.particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2,
+        life: 16 + Math.random() * 10, max: 26, color: colors[i % 3], size: 3 + Math.random() * 2,
+      });
+    }
+    this.ring(x, y, color);
+  },
+
+  // A soft puff of floor dust when a fighter lands hard.
+  dust(x, y) {
+    for (let i = 0; i < 8; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 36, y: y - 2 - Math.random() * 4,
+        vx: (Math.random() - 0.5) * 3, vy: -0.5 - Math.random() * 1.5,
+        life: 12 + Math.random() * 8, max: 20, color: '#b9a68f', size: 3 + Math.random() * 2,
+      });
+    }
   },
 
   addShake(amount) {
     this.shake = Math.min(14, this.shake + amount);
+  },
+
+  addFlash(amount) {
+    this.flash = Math.min(1, this.flash + amount);
   },
 
   update() {
@@ -37,6 +67,8 @@ const Effects = {
     this.texts = this.texts.filter((t) => t.life > 0);
     this.shake *= 0.86;
     if (this.shake < 0.3) this.shake = 0;
+    this.flash *= 0.82;
+    if (this.flash < 0.02) this.flash = 0;
   },
 
   draw(ctx) {
@@ -57,7 +89,7 @@ const Effects = {
     ctx.textAlign = 'center';
     for (const t of this.texts) {
       ctx.globalAlpha = Math.min(1, t.life / 20);
-      ctx.font = 'bold 26px Arial, sans-serif';
+      ctx.font = `bold ${t.size || 26}px Arial, sans-serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#111';
       ctx.strokeText(t.str, t.x, t.y);
@@ -65,5 +97,10 @@ const Effects = {
       ctx.fillText(t.str, t.x, t.y);
     }
     ctx.globalAlpha = 1;
+    // White flash over the whole arena on heavy hits.
+    if (this.flash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${(this.flash * 0.35).toFixed(3)})`;
+      ctx.fillRect(0, 0, GAME_CONFIG.width, GAME_CONFIG.height);
+    }
   },
 };

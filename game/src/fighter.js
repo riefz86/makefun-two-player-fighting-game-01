@@ -29,6 +29,7 @@ class Fighter {
     this.flash = 0;
     this.onGround = true;
     this.walkCycle = 0;
+    this.justJumped = false;
   }
 
   reset(x, facing) {
@@ -47,6 +48,7 @@ class Fighter {
     this.pendingProjectile = false;
     this.flash = 0;
     this.onGround = true;
+    this.justJumped = false;
   }
 
   // The body box the opponent's attacks test against.
@@ -141,6 +143,7 @@ class Fighter {
         this.onGround = false;
         this.state = 'jump';
         this.stateT = 0;
+        this.justJumped = true;
       } else if (input.block && this.onGround) {
         this.state = 'block';
         this.vx = 0;
@@ -154,6 +157,7 @@ class Fighter {
       }
       if (input.punch) this.startAttack('punch');
       else if (input.kick) this.startAttack('kick');
+      else if (input.uppercut) this.startAttack('uppercut');
       else if (input.special) this.startAttack('special');
     }
 
@@ -162,6 +166,7 @@ class Fighter {
       this.vy += GAME_CONFIG.gravity;
       this.y += this.vy;
       if (this.y >= GAME_CONFIG.groundY) {
+        if (this.vy > 10) Effects.dust(this.x, GAME_CONFIG.groundY);
         this.y = GAME_CONFIG.groundY;
         this.vy = 0;
         this.onGround = true;

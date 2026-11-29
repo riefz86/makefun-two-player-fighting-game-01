@@ -5,11 +5,15 @@
 // this file to /output and writes /output/dossier.json, the summary the judge
 // reads, with the vendored make.fun library.
 //
+// v2: attract-mode CPU demo on the title screen, synthesized WebAudio sound
+// effects (no audio files), an uppercut move per fighter, hit-stop and screen
+// flash, and a deeper arena — all in game/src, still static files only.
+//
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -41,7 +45,9 @@ if (existsSync(join(here, 'screenshots'))) {
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`main.ts: wrote ${join(out, 'dossier.json')} (game/ + screenshots/ copied to ${out})`);
+  const gameFiles = readdirSync(join(out, 'game'), { recursive: true }).length;
+  const shotFiles = existsSync(join(out, 'screenshots')) ? readdirSync(join(out, 'screenshots')).length : 0;
+  console.log(`main.ts: wrote ${join(out, 'dossier.json')} (${gameFiles} game files, ${shotFiles} screenshots)`);
 } catch (err) {
   if (err instanceof DossierError) {
     // buildDossier stops at its first refusal; the grader keeps a run's output

@@ -12,11 +12,33 @@ const Render = {
     sky.addColorStop(1, '#ffb347');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, g + 2);
+    // Moon halo behind the low sun.
+    const halo = ctx.createRadialGradient(640, 470, 20, 640, 470, 190);
+    halo.addColorStop(0, 'rgba(255,200,120,0.35)');
+    halo.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(440, 270, 400, 400);
     // Sun.
     ctx.fillStyle = '#ffd9a0';
     ctx.beginPath(); ctx.arc(640, 470, 86, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff9d5c';
     ctx.beginPath(); ctx.arc(640, 470, 70, 0, Math.PI * 2); ctx.fill();
+    // Distant mountains, darker than the sky.
+    ctx.fillStyle = '#241145';
+    const peaks = [[0, 470], [140, 380], [300, 470], [420, 400], [560, 470], [760, 390], [920, 470], [1060, 410], [1280, 470]];
+    ctx.beginPath();
+    ctx.moveTo(0, g);
+    for (const [x, y] of peaks) ctx.lineTo(x, y);
+    ctx.lineTo(W, g);
+    ctx.closePath();
+    ctx.fill();
+    // Drifting clouds.
+    ctx.fillStyle = 'rgba(255,180,200,0.10)';
+    for (let i = 0; i < 3; i++) {
+      const cx = ((t * 0.12 + i * 460) % 1440) - 80;
+      ctx.beginPath(); ctx.ellipse(cx, 150 + i * 55, 110, 20, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 60, 158 + i * 55, 80, 16, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // Skyline silhouettes, two depths.
     ctx.fillStyle = '#2a1650';
     const far = [[0, 380, 90, 240], [90, 330, 70, 290], [170, 400, 110, 220], [300, 350, 80, 270], [900, 360, 90, 260], [1000, 320, 80, 300], [1100, 390, 100, 230], [1210, 350, 70, 270]];
@@ -31,6 +53,11 @@ const Render = {
       if ((i * 7) % 3 === 0) ctx.fillRect(x, y, 7, 9);
     }
     // Torii gate, right side.
+    const gateGlow = ctx.createRadialGradient(1125, 450, 10, 1125, 450, 130);
+    gateGlow.addColorStop(0, 'rgba(255,80,60,0.28)');
+    gateGlow.addColorStop(1, 'rgba(255,80,60,0)');
+    ctx.fillStyle = gateGlow;
+    ctx.fillRect(995, 320, 260, 260);
     ctx.fillStyle = '#c62f3b';
     ctx.fillRect(1060, 380, 130, 14);
     ctx.fillRect(1072, 394, 106, 10);
@@ -62,6 +89,23 @@ const Render = {
     ctx.fillStyle = 'rgba(255,210,62,0.75)';
     ctx.font = 'bold 20px Arial, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('NEON DOJO', 640, 675);
+    // Floor sheen and rising embers.
+    ctx.fillStyle = 'rgba(255,210,62,0.06)';
+    ctx.fillRect(0, g, W, 12);
+    for (let i = 0; i < 14; i++) {
+      const ex = (i * 173 + 40) % 1280;
+      const ey = 610 - ((t * 0.4 + i * 67) % 250);
+      ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t / 30 + i));
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath(); ctx.arc(ex, ey, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Vignette: darkened corners so the fighters read first.
+    const vig = ctx.createRadialGradient(640, 360, 300, 640, 360, 780);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
   },
 
   shadow(ctx, f) {
@@ -120,14 +164,22 @@ const Render = {
       ctx.beginPath(); ctx.moveTo(f.x + 8, hipY); ctx.lineTo(backFootX, footY); ctx.stroke();
     }
 
-    // Torso (gi) with belt.
-    const lean = f.state === 'hit' ? -dir * 10 : (f.state === 'kick' ? -dir * 8 : dir * 2);
+    // Torso (gi) with belt, lapel and belt knot.
+    const lean = f.state === 'hit' ? -dir * 10 : (f.state === 'kick' ? -dir * 8 : (f.state === 'uppercut' ? -dir * 12 : dir * 2));
     ctx.fillStyle = f.color;
     ctx.beginPath();
     ctx.roundRect(f.x - 24 + lean * 0.4, shoulderY, 48, hipY - shoulderY + 16, 10);
     ctx.fill();
+    ctx.strokeStyle = f.dark; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(f.x - 10 + lean * 0.4, shoulderY + 4);
+    ctx.lineTo(f.x + lean * 0.4, shoulderY + 26);
+    ctx.lineTo(f.x + 10 + lean * 0.4, shoulderY + 4);
+    ctx.stroke();
     ctx.fillStyle = f.belt;
     ctx.fillRect(f.x - 24 + lean * 0.4, hipY - 2, 48, 9);
+    ctx.fillStyle = f.dark;
+    ctx.fillRect(f.x - 5 + lean * 0.4, hipY - 5, 10, 14);
 
     // Arms by state.
     ctx.strokeStyle = f.color; ctx.lineWidth = 12;
@@ -146,12 +198,24 @@ const Render = {
     } else if (f.state === 'block') {
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(guardX, guardY - 14); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(guardX, guardY + 8); ctx.stroke();
+    } else if (f.state === 'uppercut') {
+      // Front fist driven straight up, body arched back, back arm guarding low.
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x + dir * 10, sy - 56); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x - dir * 16, sy + 34); ctx.stroke();
+      ctx.fillStyle = f.skin;
+      ctx.beginPath(); ctx.arc(f.x + dir * 10, sy - 60, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = f.accent;
+      ctx.beginPath(); ctx.arc(f.x + dir * 10, sy - 60, 5, 0, Math.PI * 2); ctx.fill();
     } else if (f.state === 'hit') {
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x - dir * 26, sy - 22); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x - dir * 20, sy - 6); ctx.stroke();
     } else if (f.state === 'win') {
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x + dir * 10, sy - 52); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x - dir * 18, sy + 30); ctx.stroke();
+      // Both fists in the air.
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x + dir * 14, sy - 54); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x - dir * 20, sy - 48); ctx.stroke();
+      ctx.fillStyle = f.skin;
+      ctx.beginPath(); ctx.arc(f.x + dir * 14, sy - 58, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(f.x - dir * 20, sy - 52, 8, 0, Math.PI * 2); ctx.fill();
     } else {
       const swing = f.state === 'walk' ? Math.sin(f.walkCycle / 6) * 8 : Math.sin(t / 20) * 3;
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x + dir * 20, sy + 26 + swing); ctx.stroke();
@@ -193,8 +257,8 @@ const Render = {
   hud(ctx, game) {
     const [a, b] = game.fighters;
     ctx.textAlign = 'left';
-    this.healthBar(ctx, 36, 26, 480, 26, a, false);
-    this.healthBar(ctx, 1280 - 36 - 480, 26, 480, 26, b, true);
+    this.healthBar(ctx, 36, 26, 480, 26, a, false, game.t);
+    this.healthBar(ctx, 1280 - 36 - 480, 26, 480, 26, b, true, game.t);
     ctx.font = 'bold 24px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText(a.name, 40, 82);
@@ -226,7 +290,7 @@ const Render = {
     ctx.fillText('METER', 1240, 132);
   },
 
-  healthBar(ctx, x, y, w, h, f, flip) {
+  healthBar(ctx, x, y, w, h, f, flip, t) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
     // Trailing damage (yellow) then current health.
@@ -240,6 +304,16 @@ const Render = {
     ctx.fillStyle = f.hp > 30 ? '#37d67a' : '#ff5a3c';
     if (flip) ctx.fillRect(x + w - real, y, real, h);
     else ctx.fillRect(x, y, real, h);
+    // Bright edge where the real health ends.
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    if (flip) ctx.fillRect(x + w - real - 2, y, 2, h);
+    else ctx.fillRect(x + real, y, 2, h);
+    // Low health: the frame pulses red.
+    if (f.hp <= 30 && f.hp > 0) {
+      ctx.strokeStyle = `rgba(255,60,60,${(0.45 + 0.4 * Math.sin((t || 0) / 8)).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x - 3, y - 3, w + 6, h + 6);
+    }
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
   },
@@ -302,9 +376,9 @@ const Render = {
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText('A / D move   W jump   S block', 400, 372);
-    ctx.fillText('F punch   G kick   H fireball', 400, 400);
+    ctx.fillText('F punch   G kick   J uppercut   H fireball', 400, 400);
     ctx.fillText('← / → move   ↑ jump   ↓ block', 880, 372);
-    ctx.fillText('K punch   L kick   O fireball', 880, 400);
+    ctx.fillText('K punch   L kick   U uppercut   O fireball', 880, 400);
     // Start button.
     const pulse = 1 + Math.sin(game.t / 14) * 0.03;
     ctx.save();
@@ -319,6 +393,8 @@ const Render = {
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText('or press ENTER  •  click START or press R after a match to play again', 640, 580);
+    ctx.fillStyle = Sound.muted ? '#ff8a94' : '#7fd4ff';
+    ctx.fillText(`CPU demo fight playing behind this title  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}`, 640, 612);
     game.startButton = { x: 490, y: 468, w: 300, h: 64 };
   },
 

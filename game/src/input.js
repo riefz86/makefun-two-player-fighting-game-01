@@ -11,7 +11,12 @@ const Input = {
   init(canvas) {
     window.addEventListener('keydown', (e) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) this.pressed[e.code] = true;
+      if (!e.repeat) {
+        this.pressed[e.code] = true;
+        Sound.unlock();
+        if (e.code === 'KeyM') Sound.toggleMute();
+        if (e.code === 'KeyP') Game.togglePause();
+      }
       this.keys[e.code] = true;
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -25,6 +30,7 @@ const Input = {
       this.mouseX = (e.clientX - r.left) * (GAME_CONFIG.width / r.width);
       this.mouseY = (e.clientY - r.top) * (GAME_CONFIG.height / r.height);
       this.clicked = true;
+      Sound.unlock();
     });
     window.addEventListener('blur', () => { this.keys = {}; });
   },
@@ -39,6 +45,7 @@ const Input = {
       block: !!this.keys[c.block],
       punch: !!this.pressed[c.punch],
       kick: !!this.pressed[c.kick],
+      uppercut: !!this.pressed[c.uppercut],
       special: !!this.pressed[c.special],
     };
   },
