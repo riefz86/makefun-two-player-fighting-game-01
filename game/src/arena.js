@@ -12,6 +12,8 @@ const Arena = {
   ready: false,
   // Cherry blossom petals, drifting down over the third arena.
   petals: [],
+  // Snowflakes falling over the frost shrine, the fourth arena.
+  flakes: [],
 
   // Fill the sky with the first rain so the arena never starts dry.
   init() {
@@ -38,6 +40,17 @@ const Arena = {
         color: petalColors[i % petalColors.length],
         spin: (Math.random() - 0.5) * 0.06,
         angle: Math.random() * Math.PI,
+      });
+    }
+    // The frost shrine starts mid-blizzard: snowflakes everywhere.
+    for (let i = 0; i < 80; i++) {
+      this.flakes.push({
+        x: Math.random() * 1280,
+        y: Math.random() * 720,
+        size: 1.5 + Math.random() * 2.5,
+        fall: 0.7 + Math.random() * 1.1,
+        sway: 0.4 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2,
       });
     }
   },
@@ -91,6 +104,14 @@ const Arena = {
       }
       if (p.x < -20) p.x = 1300;
       if (p.x > 1300) p.x = -20;
+    }
+    // Frost shrine snow: flakes drift down and sway, reborn at the top.
+    for (const f of this.flakes) {
+      f.y += f.fall;
+      f.x += Math.sin(t / 36 + f.phase) * f.sway;
+      if (f.y > 640) { f.y = -8; f.x = Math.random() * 1280; }
+      if (f.x < -16) f.x = 1296;
+      if (f.x > 1296) f.x = -16;
     }
   },
 
@@ -315,6 +336,118 @@ const Arena = {
     vig2.addColorStop(0, 'rgba(0,0,0,0)');
     vig2.addColorStop(1, 'rgba(0,0,0,0.3)');
     ctx.fillStyle = vig2;
+    ctx.fillRect(0, 0, W, H);
+  },
+
+  // Frost Shrine: snow, aurora and stone lanterns. The fourth arena keeps
+  // the same floor line (y=640) and dark edges as the others, so the
+  // fighters read the same against it.
+  paintFrost(ctx, t) {
+    const W = 1280, H = 720;
+    // Night sky, deep indigo at the top down to a teal horizon.
+    const sky = ctx.createLinearGradient(0, 0, 0, 560);
+    sky.addColorStop(0, '#0a1230');
+    sky.addColorStop(0.6, '#14264e');
+    sky.addColorStop(1, '#1d4e5e');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, 560);
+    // Stars, twinkling at different phases.
+    for (let i = 0; i < 70; i++) {
+      const sx = (i * 173) % 1280, sy = (i * 97) % 240 + 12;
+      ctx.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(t / 40 + i));
+      ctx.fillStyle = '#e8f2ff';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    // The aurora: three ribbons of light drifting across the sky.
+    const ribbons = [
+      { y: 110, amp: 26, hue: 'rgba(64,224,150,0.20)', phase: 0 },
+      { y: 170, amp: 32, hue: 'rgba(120,180,255,0.16)', phase: 2.1 },
+      { y: 230, amp: 20, hue: 'rgba(190,120,255,0.13)', phase: 4.2 },
+    ];
+    for (const r of ribbons) {
+      ctx.fillStyle = r.hue;
+      ctx.beginPath();
+      ctx.moveTo(0, r.y);
+      for (let x = 0; x <= 1280; x += 32) {
+        ctx.lineTo(x, r.y + Math.sin(x / 190 + t / 55 + r.phase) * r.amp);
+      }
+      for (let x = 1280; x >= 0; x -= 32) {
+        ctx.lineTo(x, r.y + 46 + Math.sin(x / 190 + t / 55 + r.phase) * r.amp);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Snow-capped mountains along the horizon.
+    ctx.fillStyle = '#1b2f52';
+    const peaks = [[-40, 470], [140, 330], [360, 470], [560, 350], [780, 470], [980, 340], [1180, 470], [1360, 400]];
+    for (let i = 0; i < peaks.length - 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(peaks[i][0], 560);
+      ctx.lineTo(peaks[i][1], peaks[i + 1][0]);
+      ctx.lineTo(peaks[i + 1][0], 560);
+      ctx.closePath();
+      ctx.fill();
+      // Snow on the peak.
+      ctx.fillStyle = '#dfeaf5';
+      ctx.beginPath();
+      ctx.moveTo(peaks[i][1] - 26, peaks[i + 1][0] + 52);
+      ctx.lineTo(peaks[i][1], peaks[i + 1][0]);
+      ctx.lineTo(peaks[i][1] + 26, peaks[i + 1][0] + 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#1b2f52';
+    }
+    // Stone lanterns at the edges, their warm windows glowing.
+    for (const lx of [96, 1184]) {
+      const flicker = 0.75 + 0.25 * Math.sin(t / 24 + lx);
+      ctx.fillStyle = '#5d6b7a';
+      ctx.fillRect(lx - 22, 470, 44, 170);
+      ctx.fillRect(lx - 32, 440, 64, 32);
+      ctx.fillRect(lx - 38, 418, 76, 26);
+      ctx.fillStyle = '#dfeaf5';
+      ctx.fillRect(lx - 38, 414, 76, 8);
+      ctx.fillStyle = '#f7c873';
+      ctx.globalAlpha = flicker;
+      ctx.fillRect(lx - 14, 448, 28, 20);
+      ctx.globalAlpha = 1;
+      const glow = ctx.createRadialGradient(lx, 458, 4, lx, 458, 60);
+      glow.addColorStop(0, `rgba(247,200,115,${(0.35 * flicker).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(247,200,115,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(lx, 458, 60, 0, Math.PI * 2); ctx.fill();
+    }
+    // A torii gate in snow, far behind the fighters.
+    ctx.fillStyle = '#8a2f3c';
+    ctx.fillRect(600, 470, 80, 12);
+    ctx.fillRect(618, 482, 10, 70);
+    ctx.fillRect(652, 482, 10, 70);
+    ctx.fillRect(596, 552, 88, 10);
+    ctx.fillStyle = '#dfeaf5';
+    ctx.fillRect(600, 466, 80, 6);
+    // The snow floor: pale blue-white, darker toward the back.
+    const floor = ctx.createLinearGradient(0, 560, 0, 720);
+    floor.addColorStop(0, '#b9cfe4');
+    floor.addColorStop(1, '#7e9cc0');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 560, W, 160);
+    // Snow drifts along the floor.
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (const [dx, dy, dr] of [[220, 640, 90], [640, 676, 130], [1060, 648, 100], [420, 700, 110], [900, 700, 120]]) {
+      ctx.beginPath(); ctx.ellipse(dx, dy, dr, 16, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // Falling snow in front of the stage.
+    ctx.fillStyle = '#ffffff';
+    for (const f of this.flakes) {
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Gentle corner vignette, like the other arenas.
+    const vig3 = ctx.createRadialGradient(640, 360, 300, 640, 360, 780);
+    vig3.addColorStop(0, 'rgba(0,0,0,0)');
+    vig3.addColorStop(1, 'rgba(0,0,0,0.3)');
+    ctx.fillStyle = vig3;
     ctx.fillRect(0, 0, W, H);
   },
 };

@@ -1,5 +1,7 @@
 // Neon Dojo — character and arena select.
 // After the title, each player picks one of four fighters, then the arena.
+// In a VS CPU match (C on the title) the computer picks player two's
+// fighter itself, so the player goes straight to the arena.
 // The CPU demo keeps fighting behind the panel, so the screen stays alive
 // while the players choose. P1 moves with A / D and confirms with F, P2
 // with the arrow keys and K; ENTER confirms the current step, BACKSPACE
@@ -82,6 +84,16 @@ const Select = {
       return null;
     }
     if (this.step === 'p2') {
+      // VS CPU: the computer picks its own fighter at random, so the
+      // player goes straight to choosing the arena.
+      if (game.cpuMode) {
+        const pool = roster.filter((k) => k !== this.picks.p1);
+        this.picks.p2 = pool[Math.floor(Math.random() * pool.length)];
+        this.p2Cursor = roster.indexOf(this.picks.p2);
+        Sound.play('pick');
+        this.step = 'arena';
+        return null;
+      }
       if (Input.wasPressed('ArrowLeft')) { this.p2Cursor = (this.p2Cursor + roster.length - 1) % roster.length; Sound.play('click'); }
       if (Input.wasPressed('ArrowRight')) { this.p2Cursor = (this.p2Cursor + 1) % roster.length; Sound.play('click'); }
       if (Input.clicked) {
@@ -109,7 +121,7 @@ const Select = {
       }
     }
     if (Input.wasPressed('KeyF') || Input.wasPressed('KeyK') || Input.wasPressed('Enter')) return this.confirmArena(game);
-    if (back) { this.step = 'p2'; Sound.play('click'); }
+    if (back) { this.step = game.cpuMode ? 'p1' : 'p2'; Sound.play('click'); }
     return null;
   },
 
@@ -234,6 +246,9 @@ const Select = {
     } else if (arena.key === 'blossom') {
       sw.addColorStop(0, '#6b3a72');
       sw.addColorStop(1, '#d97a9c');
+    } else if (arena.key === 'frost') {
+      sw.addColorStop(0, '#0e1a3a');
+      sw.addColorStop(1, '#5fb8a6');
     } else {
       sw.addColorStop(0, '#7b2d8b');
       sw.addColorStop(1, '#ffb347');

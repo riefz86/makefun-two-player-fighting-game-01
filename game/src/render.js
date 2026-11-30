@@ -8,6 +8,7 @@ const Render = {
   background(ctx, t, arena) {
     if (arena === 'rain') { Arena.paintRain(ctx, t); return; }
     if (arena === 'blossom') { Arena.paintBlossom(ctx, t); return; }
+    if (arena === 'frost') { Arena.paintFrost(ctx, t); return; }
     const W = GAME_CONFIG.width, H = GAME_CONFIG.height, g = GAME_CONFIG.groundY;
     const sky = ctx.createLinearGradient(0, 0, 0, g);
     sky.addColorStop(0, '#1b1040');
@@ -133,6 +134,17 @@ const Render = {
     const bulk = f.bulk || 1;
     const halfW = 24 * bulk;
     ctx.save();
+    // A Super in progress wears a gold aura, so the screen reads it as a
+    // big moment instead of just another swing.
+    if (f.state === 'super') {
+      const aura = ctx.createRadialGradient(f.x, f.y - 80, 12, f.x, f.y - 80, 120);
+      aura.addColorStop(0, f.accent);
+      aura.addColorStop(1, 'rgba(255,210,62,0)');
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(f.x, f.y - 80, 120, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     if (f.flash > 0) ctx.globalAlpha = 0.55 + (f.flash % 2) * 0.45;
 
     if (f.state === 'ko') {
@@ -203,6 +215,15 @@ const Render = {
       ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x + dir * 58, sy + 16); ctx.stroke();
       ctx.fillStyle = f.accent;
       ctx.beginPath(); ctx.arc(f.x + dir * 62, sy + 11, 12, 0, Math.PI * 2); ctx.fill();
+    } else if (f.state === 'super') {
+      // Both arms thrown forward, fist glowing gold: the Super pose.
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(f.x + dir * 66, sy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(f.x + dir * 66, sy + 12); ctx.stroke();
+      ctx.fillStyle = '#ffd23e';
+      ctx.beginPath(); ctx.arc(f.x + dir * 70, sy + 6, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,210,62,0.8)';
+      ctx.beginPath(); ctx.arc(f.x + dir * 70, sy + 6, 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = f.accent;
     } else if (f.state === 'block') {
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(guardX, guardY - 14); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(sx, sy + 12); ctx.lineTo(guardX, guardY + 8); ctx.stroke();
@@ -299,8 +320,8 @@ const Render = {
       ctx.beginPath(); ctx.arc(1160 - i * 26, 100, 9, 0, Math.PI * 2); ctx.fill();
     }
     // Meter bars.
-    this.meterBar(ctx, 36, 106, 300, 10, a);
-    this.meterBar(ctx, 1280 - 36 - 300, 106, 300, 10, b);
+    this.meterBar(ctx, 36, 106, 300, 10, a, game.t);
+    this.meterBar(ctx, 1280 - 36 - 300, 106, 300, 10, b, game.t);
     ctx.font = 'bold 13px Arial, sans-serif';
     ctx.fillStyle = '#ffd23e';
     ctx.textAlign = 'left';
@@ -342,20 +363,23 @@ const Render = {
     ctx.fillText(String(Math.ceil(f.hp)), flip ? x : x + w, y + h + 18);
   },
 
-  meterBar(ctx, x, y, w, h, f) {
+  meterBar(ctx, x, y, w, h, f, t) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.fillStyle = '#2f7bff';
+    // A full meter burns gold instead of blue: the Super is ready.
+    ctx.fillStyle = f.meter >= 100 ? '#ffd23e' : '#2f7bff';
     const mw = (f.meter / 100) * w;
     ctx.fillRect(x, y, mw, h);
     if (f.meter >= 50) {
-      ctx.fillStyle = '#ffd23e';
-      ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center';
       // Dark outline so the label reads over bright sky, sun or moon.
+      ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#111';
-      ctx.strokeText('SPECIAL READY', x + w / 2, y + h + 14);
-      ctx.fillText('SPECIAL READY', x + w / 2, y + h + 14);
+      const label = f.meter >= 100 ? 'SUPER READY' : 'SPECIAL READY';
+      const pulse = f.meter >= 100 ? 0.65 + 0.35 * Math.sin((t || 0) / 8) : 1;
+      ctx.fillStyle = `rgba(255,210,62,${pulse.toFixed(3)})`;
+      ctx.strokeText(label, x + w / 2, y + h + 14);
+      ctx.fillText(label, x + w / 2, y + h + 14);
     }
   },
 
@@ -394,7 +418,7 @@ const Render = {
     ctx.fillText('TWO-PLAYER FIGHTING GAME', 640, 240);
     ctx.font = '20px Arial, sans-serif';
     ctx.fillStyle = '#ffd23e';
-    ctx.fillText('First to win 2 rounds takes the match  •  60 second rounds', 640, 278);
+    ctx.fillText('First to win 2 rounds takes the match  •  60 second rounds  •  a full meter unleashes a Super', 640, 278);
     // Controls.
     ctx.font = 'bold 20px Arial, sans-serif';
     ctx.fillStyle = '#7fd4ff';
@@ -422,7 +446,7 @@ const Render = {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText('or press ENTER  •  click CHOOSE or press R after a match to play again', 640, 580);
     ctx.fillStyle = Sound.muted ? '#ff8a94' : '#7fd4ff';
-    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  3 arenas  •  sound ${Sound.muted ? 'OFF' : 'ON'} — press M to ${Sound.muted ? 'unmute' : 'mute'}  •  press H for how to play`, 640, 612);
+    ctx.fillText(`CPU demo fight playing behind this title  •  4 fighters  •  4 arenas  •  mode: ${game.cpuMode ? 'VS CPU' : '2 PLAYERS'} (press C to switch)  •  sound ${Sound.muted ? 'OFF' : 'ON'} (M)  •  press H for how to play`, 640, 612);
     game.startButton = { x: 490, y: 468, w: 300, h: 64 };
   },
 
@@ -500,6 +524,15 @@ const Render = {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.fillText(`Fireball: ${d1.special}`, 330, 256);
     ctx.fillText(`Fireball: ${d2.special}`, 950, 256);
+    ctx.fillStyle = '#ffd23e';
+    ctx.fillText(`Super: ${d1.super}`, 330, 282);
+    ctx.fillText(`Super: ${d2.super}`, 950, 282);
+    // In a VS CPU match the second fighter is the computer's pick.
+    if (game.cpuMode) {
+      ctx.font = 'bold 18px Arial, sans-serif';
+      ctx.fillStyle = '#ffd23e';
+      ctx.fillText('CPU OPPONENT', 950, 306);
+    }
     // The big VS in the middle.
     ctx.font = 'bold 96px Arial, sans-serif';
     ctx.lineWidth = 10;
@@ -553,10 +586,10 @@ const Render = {
     ctx.fillRect(0, 0, 1280, 720);
     // Panel.
     ctx.fillStyle = 'rgba(16,12,40,0.95)';
-    ctx.beginPath(); ctx.roundRect(280, 60, 720, 600, 16); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(280, 60, 720, 620, 16); ctx.fill();
     ctx.strokeStyle = '#ffd23e';
     ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(280, 60, 720, 600, 16); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(280, 60, 720, 620, 16); ctx.stroke();
     ctx.textAlign = 'center';
     ctx.font = 'bold 36px Arial, sans-serif';
     ctx.fillStyle = '#ffd23e';
@@ -581,16 +614,19 @@ const Render = {
     body(312, '              J uppercut  •  H fireball');
     body(336, 'Player 2:  ← / → move  •  ↑ jump  •  ↓ block  •  K punch  •  L kick');
     body(360, '              U uppercut  •  O fireball');
+    body(384, 'Press C on the title to fight the CPU instead of a second player.');
     head(404, 'MOVES');
     body(430, 'Punch is fast and short. Kick reaches further. Uppercut launches');
     body(454, 'the foe into the air. Fireball flies across the whole arena and');
     body(478, 'costs half a meter bar — every fighter has a named fireball in');
     body(502, 'their own colour: KAI Azure Bolt, MIRA Ember Rush, RYUJI Verdant');
     body(526, 'Crash, SABLE Violet Arc.');
-    head(570, 'ARENAS & TIPS');
-    body(596, 'Pick Neon Dojo, Rain Rooftop or Cherry Blossom after your fighters.');
-    body(620, 'Blocking cuts damage to a fifth. Meter builds as you deal and take');
-    body(644, 'damage. P pauses, M mutes, T quits to the title from the pause screen.');
+    body(550, 'A landed blow can cancel into its chain: punch into kick into');
+    body(574, 'uppercut, or any landed normal into a fireball. Counter hits');
+    body(598, 'deal half again as much damage. A full meter unleashes the Super.');
+    head(626, 'ARENAS & TIPS');
+    body(652, 'Pick Neon Dojo, Rain Rooftop, Cherry Blossom or Frost Shrine.');
+    body(676, 'Blocking cuts damage to a fifth and shoves you back a step.');
     // Close hint, under the panel.
     ctx.font = '18px Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';

@@ -93,6 +93,11 @@ const Sound = {
         this.noise(0.28, 0.2, 400, 2600);
         this.tone(280, 880, 0.22, 'sawtooth', 0.07);
         break;
+      case 'super':
+        // A Super: a rising sawtooth sweep under a noise boom.
+        this.tone(140, 1200, 0.5, 'sawtooth', 0.16);
+        this.noise(0.45, 0.4, 200, 1800);
+        break;
       case 'block':
         this.tone(1250, 0, 0.05, 'square', 0.1);
         this.tone(820, 0, 0.06, 'square', 0.08, 0.03);

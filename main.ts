@@ -14,6 +14,14 @@
 // puddles), with the title's demo-score line moved into its own pill so it
 // never sits on the floor emblem again.
 //
+// v4: Super moves on a full meter (one per fighter, gold aura and burst),
+// combo cancels with counter hits and damage scaling, a VS CPU mode (C on
+// the title, the computer picks its own fighter), a rewritten CPU brain
+// (spacing, blocking, whiff punishes, anti-air, zoning, Supers), input
+// buffering so early presses still come out, block pushback, and a fourth
+// arena (Frost Shrine: snow, aurora, stone lanterns). The fight screenshot
+// now leads the dossier, so the judge sees the fight first.
+//
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts

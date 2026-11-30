@@ -19,6 +19,9 @@ const Game = {
   rematchButton: null,
   demo: false,
   demoEndT: 0,
+  // VS CPU mode: C on the title switches between a second human player
+  // and the CPU brain driving player two.
+  cpuMode: false,
   hitStop: 0,
   // KO slow motion counts down in ticks; firstHitDone tracks first blood.
   slowmo: 0,
@@ -80,23 +83,26 @@ const Game = {
       return;
     }
     if (shot === 'fight') {
-      // The new blood in the new arena: RYUJI vs SABLE on the rain rooftop,
-      // mid-exchange — a punch landing with sparks and a fireball in flight.
+      // The Super, landing in the new arena: RYUJI vs SABLE on the frost
+      // shrine — a Super strike connecting with a gold burst, a combo
+      // callout and a fireball in flight behind it.
       this.picks = { p1: 'ryuji', p2: 'sable' };
-      this.arena = 'rain';
+      this.arena = 'frost';
       this.startMatch();
       this.state = 'fight'; this.stateT = 0; this.banner = null;
       const [a, b] = this.fighters;
       a.x = 520; b.x = 780;
-      a.hp = 82; a.shownHp = 82; b.hp = 71; b.shownHp = 71;
-      a.meter = 40; b.meter = 65;
-      this.timer = 47 * 60;
-      a.startAttack('punch');
-      a.attackT = 6;
+      a.hp = 88; a.shownHp = 88; b.hp = 63; b.shownHp = 63;
+      a.meter = 0; b.meter = 65;
+      this.timer = 41 * 60;
+      this.combo = [3, 0];
+      a.attack = 'super'; a.attackT = 12; a.state = 'super'; a.stateT = 12;
       b.state = 'hit'; b.stateT = 2; b.flash = 5; b.vx = 4;
       this.projectiles.push({ x: 640, y: 500, vx: -9, owner: 1, damage: 12 });
-      Effects.spark(748, 500, '#ffd23e', 16);
-      Effects.text(748, 460, '9', '#ffd23e');
+      Effects.superBurst(748, 500, a.accent);
+      Effects.text(748, 460, '22', '#ffd23e', 34);
+      Effects.text(748, 420, 'SUPER!', '#ffd23e', 40);
+      Effects.text(748, 490, '3 HITS!', a.accent, 30);
       return;
     }
     if (shot === 'special') {
@@ -136,6 +142,8 @@ const Game = {
   startMatch() {
     this.demo = false;
     this.hitStop = 0;
+    // Fresh brains every match, so the CPU's temperament is never the same.
+    AI.reset();
     // The fighters come from the select screen's picks.
     this.fighters = [
       new Fighter(this.picks.p1, GAME_CONFIG.slots.left),
@@ -255,6 +263,8 @@ const Game = {
       if (Input.wasPressed('Enter')) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; return; }
       // H opens the how-to-play panel over the title.
       if (Input.wasPressed('KeyH')) { Sound.play('click'); this.state = 'help'; this.stateT = 0; return; }
+      // C switches between a second human player and the CPU opponent.
+      if (Input.wasPressed('KeyC')) { this.cpuMode = !this.cpuMode; Sound.play('click'); return; }
       if (Input.clicked && this.startButton) {
         const b = this.startButton;
         if (Input.mouseX >= b.x && Input.mouseX <= b.x + b.w && Input.mouseY >= b.y && Input.mouseY <= b.y + b.h) { Sound.play('click'); this.state = 'select'; Select.reset(); this.stateT = 0; }
@@ -334,7 +344,8 @@ const Game = {
     if (this.hitStop > 0) { this.hitStop -= 1; return; }
     const [a, b] = this.fighters;
     const ia = Input.frame('p1');
-    const ib = Input.frame('p2');
+    // In a VS CPU match the second fighter is driven by the CPU brain.
+    const ib = this.cpuMode ? AI.input(1, b, a, this.t) : Input.frame('p2');
     a.update(ia, b);
     b.update(ib, a);
     for (const f of this.fighters) {
@@ -374,17 +385,25 @@ const Game = {
     if (!hit) return;
     att.hasHit = true;
     const m = GAME_CONFIG.moves[att.attack];
-    // Damage scales with the attacker's power stat.
-    const dmg = Math.round(m.damage * att.power);
+    // Caught before takeHit flips the defender to 'hit': were they mid-swing?
+    const wasAttacking = ['punch', 'kick', 'uppercut', 'special', 'super'].includes(def.state);
     const blocked = def.state === 'block' && def.facing !== att.facing;
+    // Damage scales with the attacker's power stat. A counter hit — the
+    // defender was mid-swing — deals half again as much, and a hit inside
+    // a combo scales down a little, so no single opening takes a whole bar.
+    const ai2 = this.fighters.indexOf(att);
+    const comboCount = (this.t - this.lastHit[ai2] < 90) ? this.combo[ai2] + 1 : 1;
+    let dmg = Math.round(m.damage * att.power);
+    if (wasAttacking) dmg = Combos.counterDamage(dmg);
+    dmg = Combos.scaledDamage(dmg, comboCount);
     // Match statistics: every landed blow counts toward the end screen.
     att.hits += 1;
     att.damageDealt += dmg;
-    // Caught before takeHit flips the defender to 'hit': were they mid-swing?
-    const wasAttacking = ['punch', 'kick', 'uppercut', 'special'].includes(def.state);
     const hx = box.x + (att.facing === 1 ? box.w : 0);
     def.takeHit(dmg, m.knock * att.facing, blocked);
-    att.meter = Math.min(100, att.meter + m.meter);
+    // Only a move that builds meter adds to it here: a special's and a
+    // Super's cost was already paid when the move started.
+    if (m.meter > 0) att.meter = Math.min(100, att.meter + m.meter);
     if (blocked) {
       Effects.spark(hx, body.y + 60, '#7fd4ff', 8);
       Effects.text(hx, body.y + 30, 'BLOCK', '#7fd4ff');
@@ -394,7 +413,17 @@ const Game = {
       Effects.ring(hx, body.y + 60, att.accent);
       Effects.text(hx, body.y + 30, String(dmg), '#ffd23e', dmg >= 9 ? 34 : 26);
       Effects.addShake(m.damage * 0.5);
-      if (att.attack !== 'special') Sound.play(att.attack);
+      // A Super is the big moment: gold burst, a callout, a longer freeze.
+      if (att.attack === 'super') {
+        Effects.superBurst(hx, body.y + 60, att.accent);
+        Effects.text(hx, body.y - 110, 'SUPER!', '#ffd23e', 40);
+        Effects.addShake(12);
+        Effects.addFlash(1);
+        this.hitStop = 8;
+        Sound.play('super');
+      } else if (att.attack !== 'special') {
+        Sound.play(att.attack);
+      }
       Sound.play('hit');
       // First blood of the round earns its own callout.
       if (!this.firstHitDone) {
@@ -407,12 +436,14 @@ const Game = {
         Sound.play('counter');
       }
       // Combo counter: hits within 90 ticks of each other chain up.
-      const ai2 = this.fighters.indexOf(att);
-      this.combo[ai2] = (this.t - this.lastHit[ai2] < 90) ? this.combo[ai2] + 1 : 1;
+      this.combo[ai2] = comboCount;
       this.lastHit[ai2] = this.t;
       if (this.combo[ai2] >= 2) Effects.text(hx, body.y - 10, `${this.combo[ai2]} HITS!`, att.accent, 30);
       // Heavy hits freeze the action, flash the screen and burst wide.
-      if (dmg >= 9) {
+      // A Super already set a longer freeze above, so it is left alone.
+      if (att.attack === 'super') {
+        Effects.burst(hx, body.y + 60, att.accent);
+      } else if (dmg >= 9) {
         this.hitStop = 5;
         Effects.addFlash(0.7);
         Effects.burst(hx, body.y + 60, att.accent);
@@ -528,6 +559,15 @@ const Game = {
       edge.addColorStop(0, 'rgba(255,40,40,0)');
       edge.addColorStop(1, `rgba(255,40,40,${pulse.toFixed(3)})`);
       ctx.fillStyle = edge;
+      ctx.fillRect(0, 0, 1280, 720);
+    }
+    // A Super in progress: the screen edges glow gold while it lands.
+    const superFighter = this.fighters.find((f) => f.state === 'super');
+    if (superFighter && this.state === 'fight') {
+      const gold = ctx.createRadialGradient(640, 360, 280, 640, 360, 760);
+      gold.addColorStop(0, 'rgba(255,210,62,0)');
+      gold.addColorStop(1, 'rgba(255,210,62,0.28)');
+      ctx.fillStyle = gold;
       ctx.fillRect(0, 0, 1280, 720);
     }
     if (this.state === 'title' || this.state === 'help') {

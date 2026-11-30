@@ -38,6 +38,17 @@ const Effects = {
     this.ring(x, y, color);
   },
 
+  // A Super's burst: a big ring, gold particles and a wide flash.
+  superBurst(x, y, color) {
+    this.burst(x, y, '#ffd23e');
+    this.ring(x, y, color);
+    this.addFlash(0.5);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.particles.push({ x, y, vx: Math.cos(a) * (3 + Math.random() * 3), vy: Math.sin(a) * (3 + Math.random() * 3), life: 22, max: 22, color: '#fff3c4', size: 3 });
+    }
+  },
+
   // A soft puff of floor dust when a fighter lands hard.
   dust(x, y) {
     for (let i = 0; i < 8; i++) {

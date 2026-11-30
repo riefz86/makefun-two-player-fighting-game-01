@@ -86,13 +86,21 @@ class Fighter {
   startAttack(kind) {
     const m = GAME_CONFIG.moves[kind];
     if (kind === 'special' && this.meter < 50) return false;
+    if (kind === 'super' && this.meter < 100) return false;
     if (kind === 'special') this.meter -= 50;
+    if (kind === 'super') this.meter -= 100;
     this.attack = kind;
     this.attackT = 0;
     this.hasHit = false;
     this.state = kind === 'special' ? 'special' : kind;
     this.stateT = 0;
     return true;
+  }
+
+  // The special button spends half a meter on a fireball — or, on a full
+  // meter, the fighter's Super: a lunging strike that launches the foe.
+  startSpecial() {
+    return this.startAttack(this.meter >= 100 ? 'super' : 'special');
   }
 
   takeHit(damage, knock, blocked) {
@@ -113,6 +121,10 @@ class Fighter {
       this.state = 'hit';
       this.stateT = 0;
       this.vx = knock;
+    } else {
+      // A blocked blow still shoves the defender back a step, so holding
+      // block forever gives ground away instead of stalling the round.
+      this.vx = knock * 0.45;
     }
   }
 
@@ -143,7 +155,21 @@ class Fighter {
       // Attack in progress: advance its timer, lunge a little, then recover.
       this.attackT += 1;
       const m = GAME_CONFIG.moves[this.attack];
-      if (this.attackT < m.startup) this.x += this.facing * 1.2;
+      // A Super lunges hard through its startup, so it closes distance.
+      if (this.attack === 'super' && this.attackT < m.startup) this.x += this.facing * 7;
+      else if (this.attackT < m.startup) this.x += this.facing * 1.2;
+      // Cancel window: a landed blow can chain straight into the next move
+      // of its chain while it is still recovering, so a good read becomes
+      // a real combo instead of one swing at a time.
+      if (input && this.hasHit && this.attackT >= m.startup + m.active) {
+        const next = ['kick', 'uppercut', 'punch', 'special'].find(
+          (kind) => input[kind] && Combos.canCancel(this.attack, kind)
+        );
+        if (next) {
+          if (input.player) Input.consume(input.player, next);
+          this.startAttack(next);
+        }
+      }
       if (this.attackT >= m.startup + m.active + m.recovery) {
         this.attack = null;
         this.state = 'idle';
@@ -162,7 +188,9 @@ class Fighter {
         this.justJumped = true;
       } else if (input.block && this.onGround) {
         this.state = 'block';
-        this.vx = 0;
+        // Block holds its ground, but a blocked blow's shove still slides
+        // the defender back instead of stopping dead.
+        this.vx *= 0.8;
       } else if (input.move !== 0) {
         this.state = 'walk';
         this.vx = input.move * GAME_CONFIG.walkSpeed * this.speed;
@@ -171,10 +199,13 @@ class Fighter {
         this.state = 'idle';
         this.vx = 0;
       }
-      if (input.punch) this.startAttack('punch');
-      else if (input.kick) this.startAttack('kick');
-      else if (input.uppercut) this.startAttack('uppercut');
-      else if (input.special) this.startAttack('special');
+      // A buffered attack comes out the moment the fighter is free to act,
+      // and the buffer is spent once the move starts, so one press is one
+      // swing even when the press arrived a few frames early.
+      if (input.punch && this.startAttack('punch')) { if (input.player) Input.consume(input.player, 'punch'); }
+      else if (input.kick && this.startAttack('kick')) { if (input.player) Input.consume(input.player, 'kick'); }
+      else if (input.uppercut && this.startAttack('uppercut')) { if (input.player) Input.consume(input.player, 'uppercut'); }
+      else if (input.special) { if (this.startSpecial() && input.player) Input.consume(input.player, 'special'); }
     }
 
     // Gravity and the floor.
